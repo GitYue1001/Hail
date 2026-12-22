@@ -156,4 +156,7 @@
     <string name="state_uninstalled">已卸载</string>
     <string name="donate_kofi">Ko-fi</string>
     <string name="mode_jailbreak_disable">越狱 - 停用</string>
+    <plurals name="msg_other_mode_apps">
+        <item quantity="other">另有 %1$s 个应用属于其他工作模式</item>
+    </plurals>
 </resources>

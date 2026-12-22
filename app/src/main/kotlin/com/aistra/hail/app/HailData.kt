@@ -29,6 +29,8 @@ object HailData {
     private const val KEY_TAGS = "tags"
     private const val KEY_PINNED = "pinned"
     private const val KEY_WHITELISTED = "whitelisted"
+    private const val KEY_MODE_SCOPE = "mode_scope"
+    const val MODE_SCOPE_ALL = ModeScope.ALL
     const val KEY_PACKAGE = "package"
     const val KEY_FROZEN = "frozen"
     private const val SORT_BY = "sort_by"
@@ -140,6 +142,7 @@ object HailData {
     val filterFrozenApps get() = sp.getBoolean(FILTER_FROZEN_APPS, true)
     val filterUnfrozenApps get() = sp.getBoolean(FILTER_UNFROZEN_APPS, true)
     val workingMode get() = sp.getString(WORKING_MODE, MODE_DEFAULT)!!
+    val currentAction get() = ModeScope.actionOf(workingMode)
     val biometricLogin get() = sp.getBoolean(BIOMETRIC_LOGIN, false)
     val appTheme get() = sp.getString(APP_THEME, FOLLOW_SYSTEM)!!
     val iconPack get() = sp.getString(ICON_PACK, ACTION_NONE)!!
@@ -175,7 +178,8 @@ object HailData {
                             whitelisted = optBoolean(KEY_WHITELISTED),
                             tagIdList = optJSONArray(KEY_TAGS)?.let {
                                 MutableList(it.length()) { index -> it.getInt(index) }
-                            } ?: mutableListOf(optInt(KEY_TAG))
+                            } ?: mutableListOf(optInt(KEY_TAG)),
+                            modeScope = optString(KEY_MODE_SCOPE, MODE_SCOPE_ALL)
                         )
                     })
                 }
@@ -185,8 +189,23 @@ object HailData {
 
     fun isChecked(packageName: String): Boolean = checkedList.any { it.packageName == packageName }
 
-    fun addCheckedApp(packageName: String, tagId: Int = 0, saveApps: Boolean = true) {
-        checkedList.add(AppInfo(packageName, tagIdList = mutableListOf(tagId)))
+    fun isVisibleInCurrentMode(info: AppInfo): Boolean =
+        ModeScope.isVisible(info.modeScope, currentAction)
+
+    /** Unchecked apps are always visible; checked apps must belong to the current mode. */
+    fun isVisible(packageName: String): Boolean =
+        checkedList.find { it.packageName == packageName }?.let(::isVisibleInCurrentMode) ?: true
+
+    val visibleCheckedList get() = checkedList.filter(::isVisibleInCurrentMode)
+    val hiddenInOtherModesCount get() = checkedList.size - visibleCheckedList.size
+
+    fun addCheckedApp(
+        packageName: String,
+        tagId: Int = 0,
+        saveApps: Boolean = true,
+        modeScope: String = currentAction ?: MODE_SCOPE_ALL
+    ) {
+        checkedList.add(AppInfo(packageName, tagIdList = mutableListOf(tagId), modeScope = modeScope))
         if (saveApps) saveApps()
     }
 
@@ -205,6 +224,7 @@ object HailData {
                         .put(KEY_PINNED, it.pinned)
                         .put(KEY_WHITELISTED, it.whitelisted)
                         .put(KEY_TAGS, JSONArray(it.tagIdList))
+                        .put(KEY_MODE_SCOPE, it.modeScope)
                 )
             }
             toString()

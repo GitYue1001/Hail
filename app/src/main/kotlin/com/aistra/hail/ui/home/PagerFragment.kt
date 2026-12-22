@@ -131,7 +131,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
         }
     }
 
-    private fun updateCurrentList() = HailData.checkedList.filter {
+    private fun updateCurrentList() = HailData.visibleCheckedList.filter {
         if (query.isEmpty()) tag?.second?.let { tagId -> tagId in it.tagIdList } ?: false
         else ((HailData.nineKeySearch && NineKeySearch.search(
             query, it.packageName, it.name.toString()
@@ -141,6 +141,13 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     }.sortedWith(NameComparator).let {
         binding.empty.isVisible = it.isEmpty()
         pagerAdapter.submitList(it)
+        (parentFragment as? HomeFragment)?.binding?.modeHint?.apply {
+            val hidden = HailData.hiddenInOtherModesCount
+            isVisible = hidden > 0
+            if (isVisible) text = resources.getQuantityString(
+                R.plurals.msg_other_mode_apps, hidden, hidden.toString()
+            )
+        }
         app.setAutoFreezeService()
     }
 
@@ -423,7 +430,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     }
 
     private fun setListFrozen(
-        frozen: Boolean, list: List<AppInfo> = HailData.checkedList, updateList: Boolean = true
+        frozen: Boolean, list: List<AppInfo> = HailData.visibleCheckedList, updateList: Boolean = true
     ) {
         if (HailData.workingMode == HailData.MODE_DEFAULT) {
             MaterialAlertDialogBuilder(activity).setMessage(R.string.msg_guide)
@@ -569,7 +576,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             R.id.action_unfreeze_current -> setListFrozen(false, pagerAdapter.currentList)
             R.id.action_freeze_all -> setListFrozen(true)
             R.id.action_unfreeze_all -> setListFrozen(false)
-            R.id.action_freeze_non_whitelisted -> setListFrozen(true, HailData.checkedList.filterNot { it.whitelisted })
+            R.id.action_freeze_non_whitelisted -> setListFrozen(true, HailData.visibleCheckedList.filterNot { it.whitelisted })
 
             R.id.action_import_clipboard -> importFromClipboard()
             R.id.action_import_frozen -> lifecycleScope.launch {

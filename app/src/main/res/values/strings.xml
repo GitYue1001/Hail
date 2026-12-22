@@ -158,4 +158,8 @@
     <string name="state_suspended">Suspended</string>
     <string name="state_uninstalled">Uninstalled</string>
     <string name="mode_jailbreak_disable">Jailbreak - Disable</string>
+    <plurals name="msg_other_mode_apps">
+        <item quantity="one">%1$s app belongs to other working modes</item>
+        <item quantity="other">%1$s apps belong to other working modes</item>
+    </plurals>
 </resources>
