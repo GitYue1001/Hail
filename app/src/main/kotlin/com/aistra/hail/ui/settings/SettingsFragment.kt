@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
@@ -22,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
@@ -36,7 +41,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aistra.hail.HailApp.Companion.app
 import com.aistra.hail.R
+import com.aistra.hail.app.AppInfo
 import com.aistra.hail.app.AppManager
+import com.aistra.hail.app.BackupApp
+import com.aistra.hail.app.BackupData
+import com.aistra.hail.app.BackupTag
 import com.aistra.hail.app.HailApi
 import com.aistra.hail.app.HailData
 import com.aistra.hail.databinding.DialogInputBinding
@@ -56,10 +65,48 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.compose.preference.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import rikka.shizuku.Shizuku
+
+private data class RestoreUiState(
+    val data: BackupData,
+    val current: List<BackupApp>,
+    val installed: Set<String>,
+    val labels: Map<String, String>
+)
 
 class SettingsFragment : MainFragment(), MenuProvider {
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val createBackup = registerForActivityResult(CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val json = buildBackupJson()
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireActivity().contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Output stream unavailable")
+                }.isSuccess
+            }
+            HUI.showToast(if (ok) R.string.msg_backup_success else R.string.operation_failed, "Backup", true)
+        }
+    }
+    private val openBackup = registerForActivityResult(OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireActivity().contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text == null) HUI.showToast(R.string.operation_failed) else prepareRestore(text)
+        }
+    }
+    private var restoreState by mutableStateOf<RestoreUiState?>(null)
+    private var webdavDialog by mutableStateOf(false)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val menuHost = requireActivity() as MenuHost
@@ -70,6 +117,32 @@ class SettingsFragment : MainFragment(), MenuProvider {
                 AppTheme {
                     ProvidePreferenceLocals {
                         SettingsScreen()
+                        restoreState?.let { state ->
+                            RestoreAppsDialog(
+                                data = state.data,
+                                current = state.current,
+                                installed = state.installed,
+                                labels = state.labels,
+                                onConfirm = { selectedNew, conflictsUseBackup ->
+                                    applyRestore(state.data, state.current, selectedNew, conflictsUseBackup)
+                                },
+                                onDismiss = { restoreState = null }
+                            )
+                        }
+                        if (webdavDialog) {
+                            WebDavSettingsDialog(
+                                initialUrl = HailData.webdavUrl,
+                                initialUser = HailData.webdavUser,
+                                initialPassword = HailData.webdavPassword,
+                                onSave = { url, user, password ->
+                                    HailData.webdavUrl = url
+                                    HailData.webdavUser = user
+                                    HailData.webdavPassword = password
+                                    webdavDialog = false
+                                },
+                                onDismiss = { webdavDialog = false }
+                            )
+                        }
                     }
                 }
             }
@@ -263,6 +336,33 @@ class SettingsFragment : MainFragment(), MenuProvider {
                 title = { Text(text = stringResource(R.string.action_clear_dynamic_shortcuts)) },
                 icon = { Icon(imageVector = Icons.Outlined.CleaningServices, contentDescription = null) },
                 onClick = ::resetDynamicShortcuts
+            )
+            horizontalDivider()
+            preferenceCategory(key = "backup", title = { Text(text = stringResource(R.string.title_backup)) })
+            preference(
+                key = "local_backup",
+                title = { Text(text = stringResource(R.string.action_local_backup)) },
+                onClick = { createBackup.launch("hail-backup.json") }
+            )
+            preference(
+                key = "local_restore",
+                title = { Text(text = stringResource(R.string.action_local_restore)) },
+                onClick = { openBackup.launch(arrayOf("application/json", "text/plain")) }
+            )
+            preference(
+                key = "webdav_settings",
+                title = { Text(text = stringResource(R.string.action_webdav_settings)) },
+                onClick = { webdavDialog = true }
+            )
+            preference(
+                key = "webdav_backup",
+                title = { Text(text = stringResource(R.string.action_webdav_backup)) },
+                onClick = ::onWebDavBackup
+            )
+            preference(
+                key = "webdav_restore",
+                title = { Text(text = stringResource(R.string.action_webdav_restore)) },
+                onClick = ::onWebDavRestore
             )
         }
     }
@@ -605,5 +705,104 @@ class SettingsFragment : MainFragment(), MenuProvider {
                     onTerminalResult(result.first, result.second)
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun buildBackupJson(): String = BackupData.Codec.encode(
+        BackupData(
+            exportedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault()).format(Date()),
+            workingMode = HailData.workingMode,
+            tags = HailData.tags.map { BackupTag(it.first, it.second) },
+            apps = HailData.checkedList.map {
+                BackupApp(it.packageName, it.modeScope, it.pinned, it.whitelisted, it.tagIdList.toList())
+            }
+        )
+    )
+
+    private fun onWebDavBackup() {
+        val url = HailData.webdavUrl
+        if (url.isBlank()) {
+            HUI.showToast(R.string.operation_failed, "WebDAV URL", true)
+            return
+        }
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    HWebDav.upload(url, HailData.webdavUser, HailData.webdavPassword, buildBackupJson())
+                }
+            }
+            result.onSuccess { HUI.showToast(R.string.msg_backup_success) }
+                .onFailure {
+                    HLog.e(it)
+                    HUI.showToast(R.string.operation_failed, "WebDAV: ${it.message}", true)
+                }
+        }
+    }
+
+    private fun onWebDavRestore() {
+        val url = HailData.webdavUrl
+        if (url.isBlank()) {
+            HUI.showToast(R.string.operation_failed, "WebDAV URL", true)
+            return
+        }
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { HWebDav.download(url, HailData.webdavUser, HailData.webdavPassword) }
+            }
+            result.onSuccess(::prepareRestore).onFailure {
+                HUI.showToast(R.string.operation_failed, "WebDAV: ${it.message}", true)
+            }
+        }
+    }
+
+    private fun prepareRestore(text: String) {
+        val backup = runCatching { BackupData.Codec.decode(text) }.getOrNull()
+        if (backup == null) {
+            HUI.showToast(R.string.operation_failed, "Backup", true)
+            return
+        }
+        val current = HailData.checkedList.map {
+            BackupApp(it.packageName, it.modeScope, it.pinned, it.whitelisted, it.tagIdList.toList())
+        }
+        lifecycleScope.launch {
+            val (installed, labels) = withContext(Dispatchers.IO) {
+                val pm = app.packageManager
+                @Suppress("DEPRECATION")
+                val installedPackages = pm.getInstalledApplications(0).map { it.packageName }.toSet()
+                val packages = (backup.apps.map { it.packageName } + current.map { it.packageName }).toSet()
+                val appLabels = packages.associate { pkg ->
+                    pkg to if (pkg in installedPackages)
+                        HPackages.getApplicationInfoOrNull(pkg)?.loadLabel(pm)?.toString() ?: pkg
+                    else pkg
+                }
+                installedPackages to appLabels
+            }
+            restoreState = RestoreUiState(backup, current, installed, labels)
+        }
+    }
+
+    private fun applyRestore(
+        data: BackupData,
+        current: List<BackupApp>,
+        selectedNew: Set<String>,
+        conflictsUseBackup: Set<String>
+    ) {
+        val resolved = BackupData.Logic.resolve(current, data.apps, selectedNew, conflictsUseBackup)
+        HailData.checkedList.clear()
+        HailData.checkedList.addAll(resolved.map {
+            AppInfo(it.packageName, it.pinned, it.whitelisted, it.tagIdList.toMutableList(), it.modeScope)
+        })
+        HailData.saveApps()
+        if (data.tags.isNotEmpty()) {
+            HailData.tags.clear()
+            HailData.tags.addAll(data.tags.map { it.name to it.id })
+            if (HailData.tags.none { it.second == 0 }) {
+                HailData.tags.add(0, app.getString(R.string.label_default) to 0)
+            }
+            HailData.saveTags()
+        }
+        app.setAutoFreezeService()
+        restoreState = null
+        HUI.showToast(R.string.msg_restore_success, (selectedNew.size + conflictsUseBackup.size).toString())
+        activity.recreate()
     }
 }
