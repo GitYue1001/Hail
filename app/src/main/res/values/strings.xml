@@ -185,6 +185,9 @@
     <string name="msg_backup_success">Backed up successfully</string>
     <string name="msg_restore_success">Restored %1$s apps</string>
     <string name="action_restore">Restore (%1$s)</string>
+    <string name="label_checked_apps">Checked apps (%1$d)</string>
+    <string name="action_expand_checked_apps">Expand checked apps</string>
+    <string name="action_collapse_checked_apps">Collapse checked apps</string>
     <string name="label_mode_stop">Force stop</string>
     <string name="label_mode_disable">Disable</string>
     <string name="label_mode_hide">Hide</string>

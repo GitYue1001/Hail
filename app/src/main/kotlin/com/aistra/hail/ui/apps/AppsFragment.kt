@@ -86,6 +86,7 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
         appsAdapter = AppsAdapter().apply {
             onItemClickListener = this@AppsFragment
             onItemCheckedChangeListener = this@AppsFragment
+            onHeaderClickListener = ::toggleCheckedApps
         }
         binding.refresh.apply {
             setOnRefreshListener { updateAppList() }
@@ -93,7 +94,13 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
         }
         binding.recyclerView.apply {
             activity.appbar.setLiftOnScrollTargetView(this)
-            layoutManager = GridLayoutManager(activity, resources.getInteger(R.integer.apps_span))
+            val spanCount = resources.getInteger(R.integer.apps_span)
+            layoutManager = GridLayoutManager(activity, spanCount).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int =
+                        if (appsAdapter.getItemViewType(position) == AppsAdapter.TYPE_HEADER) spanCount else 1
+                }
+            }
             adapter = appsAdapter
             applyDefaultInsetter { paddingRelative(isRtl, bottom = isLandscape) }
             registerForContextMenu(this)
@@ -117,7 +124,7 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
             }
         }
         model.displayApps.observe(viewLifecycleOwner) {
-            appsAdapter.submitList(it)
+            submitGroupedAppList()
         }
 
         return binding.root
@@ -126,6 +133,7 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
     override fun onResume() {
         super.onResume()
         updateDisplayAppList()
+        submitGroupedAppList()
     }
 
     override fun onItemClick(buttonView: CompoundButton) {
@@ -203,9 +211,13 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
     override fun onItemCheckedChange(
         buttonView: CompoundButton, isChecked: Boolean, packageName: String
     ) {
+        val hadCheckedSection = model.displayApps.value.orEmpty().any {
+            HailData.isChecked(it.packageName)
+        }
         if (isChecked) HailData.addCheckedApp(packageName)
         else HailData.removeCheckedApp(packageName)
         buttonView.isChecked = HailData.isChecked(packageName)
+        submitGroupedAppList(scrollToTop = isChecked && !hadCheckedSection)
     }
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
@@ -291,6 +303,44 @@ class AppsFragment : MainFragment(), AppsAdapter.OnItemClickListener, AppsAdapte
 
     private fun updateAppList() = model.updateAppList()
     private fun updateDisplayAppList() = model.updateDisplayAppList()
+
+    private fun submitGroupedAppList(scrollToTop: Boolean = false) {
+        val apps = model.displayApps.value ?: return
+        val query = model.query.value.orEmpty()
+        val groups = AppsGrouping.group(
+            apps,
+            { it.packageName },
+            HailData::isChecked,
+            HailData.appsCheckedCollapsed,
+            query.isNotBlank()
+        )
+        val items = buildList {
+            if (groups.checked.isNotEmpty()) {
+                add(
+                    AppsListItem.Header(
+                        groups.checked.size,
+                        groups.checkedCollapsed,
+                        query.isBlank()
+                    )
+                )
+            }
+            if (!groups.checkedCollapsed) {
+                addAll(groups.checked.map { AppsListItem.App(it) })
+            }
+            addAll(groups.other.map { AppsListItem.App(it) })
+        }
+        if (scrollToTop) {
+            appsAdapter.submitList(items) { binding.recyclerView.scrollToPosition(0) }
+        } else {
+            appsAdapter.submitList(items)
+        }
+    }
+
+    private fun toggleCheckedApps() {
+        if (!model.query.value.isNullOrBlank()) return
+        HailData.appsCheckedCollapsed = !HailData.appsCheckedCollapsed
+        submitGroupedAppList()
+    }
 
     override fun onDestroy() {
         appsAdapter.onDestroy()

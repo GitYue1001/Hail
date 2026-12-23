@@ -181,6 +181,9 @@
     <string name="msg_backup_success">备份成功</string>
     <string name="msg_restore_success">已恢复 %1$s 个应用</string>
     <string name="action_restore">确认恢复 (%1$s)</string>
+    <string name="label_checked_apps">已勾选 (%1$d)</string>
+    <string name="action_expand_checked_apps">展开已勾选应用</string>
+    <string name="action_collapse_checked_apps">收纳已勾选应用</string>
     <string name="label_mode_stop">强行停止</string>
     <string name="label_mode_disable">停用</string>
     <string name="label_mode_hide">隐藏</string>

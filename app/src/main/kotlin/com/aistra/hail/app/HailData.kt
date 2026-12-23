@@ -127,6 +127,7 @@ object HailData {
     const val SKIP_NOTIFYING_APP = "skip_notifying_app"
     const val DYNAMIC_SHORTCUT_ACTION = "dynamic_shortcut_action"
     const val WEBDAV_URL = "webdav_url"
+    const val APPS_CHECKED_COLLAPSED = "apps_checked_collapsed"
     val DYNAMIC_SHORTCUT_ACTIONS = listOf(
         ACTION_NONE,
         ACTION_FREEZE_ALL,
@@ -165,6 +166,9 @@ object HailData {
     var webdavUrl
         get() = sp.getString(WEBDAV_URL, "")!!
         set(value) = sp.edit { putString(WEBDAV_URL, value) }
+    var appsCheckedCollapsed
+        get() = sp.getBoolean(APPS_CHECKED_COLLAPSED, false)
+        set(value) = sp.edit { putBoolean(APPS_CHECKED_COLLAPSED, value) }
 
     private val dir = "${app.filesDir.path}/v1"
     private val appsPath = "$dir/apps.json"
