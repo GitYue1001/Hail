@@ -1,8 +1,11 @@
 package com.aistra.hail.ui.settings
 
 import android.Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.*
@@ -185,6 +188,17 @@ class SettingsFragment : MainFragment(), MenuProvider {
             switchPreference(
                 rememberState = { autoFreezeAfterLock },
                 onValueChange = { _, value ->
+                    if (value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val alarmManager = requireContext().getSystemService(AlarmManager::class.java)
+                        if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:${app.packageName}")
+                                )
+                            )
+                        }
+                    }
                     app.setAutoFreezeService(value)
                     true
                 },

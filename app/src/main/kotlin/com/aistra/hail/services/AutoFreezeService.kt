@@ -3,19 +3,54 @@ package com.aistra.hail.services
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.getSystemService
 import com.aistra.hail.R
 import com.aistra.hail.app.HailApi
 import com.aistra.hail.app.HailData
 import com.aistra.hail.receiver.ScreenOffReceiver
+import com.aistra.hail.utils.HLog
+import com.aistra.hail.work.AutoFreezeTask
 
 class AutoFreezeService : NotificationListenerService() {
     private val channelID = javaClass.simpleName
     private val lockReceiver by lazy { ScreenOffReceiver() }
+    private val handler = Handler(Looper.getMainLooper())
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val delayedTask = Runnable {
+        releaseDelayedTask()
+        HLog.i("AutoFreeze", "service timer fired")
+        AutoFreezeTask.run(this)
+    }
+
+    /** OEM ROMs may defer AlarmManager alarms for hours; the foreground service timer is primary. */
+    fun scheduleDelayedAutoFreeze() {
+        handler.removeCallbacks(delayedTask)
+        releaseDelayedTask()
+        val delayMs = HailData.autoFreezeDelay * 60_000L
+        wakeLock = getSystemService<PowerManager>()?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK, "Hail:autoFreeze"
+        )?.apply { acquire(delayMs + 60_000L) }
+        handler.postDelayed(delayedTask, delayMs)
+        HLog.i("AutoFreeze", "service timer scheduled delay=${delayMs}ms")
+    }
+
+    fun cancelDelayedAutoFreeze() {
+        handler.removeCallbacks(delayedTask)
+        releaseDelayedTask()
+    }
+
+    private fun releaseDelayedTask() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -53,21 +88,26 @@ class AutoFreezeService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
+        instanceOrNull = this
         registerScreenReceiver()
     }
 
     private fun registerScreenReceiver() {
-        registerReceiver(lockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        registerReceiver(lockReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelDelayedAutoFreeze()
         unregisterReceiver(lockReceiver)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
     companion object {
-        lateinit var instance: AutoFreezeService private set
+        var instanceOrNull: AutoFreezeService? = null
+            private set
     }
 }

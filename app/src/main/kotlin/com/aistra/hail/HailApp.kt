@@ -22,12 +22,16 @@ class HailApp : Application() {
         // DirtyDataUpdater.update(app)
         if (!HTarget.S) setAppTheme(HailData.appTheme)
         if (HailData.workingMode.startsWith(HailData.DHIZUKU)) HDhizuku.init()
+        setAutoFreezeService()
     }
 
     fun setAutoFreezeService(autoFreezeAfterLock: Boolean = HailData.autoFreezeAfterLock, context: Context = app) {
-        val start = autoFreezeAfterLock && HailData.visibleCheckedList.any {
+        // In stop modes the frozen state (FLAG_STOPPED) is cleared by launching the app without Hail
+        // being notified, so isAppFrozen cannot be used to decide whether to keep the service alive.
+        val stopMode = HailData.workingMode.endsWith(HailData.STOP)
+        val start = autoFreezeAfterLock && (stopMode || HailData.visibleCheckedList.any {
             it.packageName != packageName && it.applicationInfo != null && !AppManager.isAppFrozen(it.packageName) && !it.whitelisted
-        }
+        })
         val intent = Intent(app, AutoFreezeService::class.java)
         if (start) {
             setAutoFreezeServiceEnabled(true)
