@@ -127,8 +127,6 @@ object HailData {
     const val SKIP_NOTIFYING_APP = "skip_notifying_app"
     const val DYNAMIC_SHORTCUT_ACTION = "dynamic_shortcut_action"
     const val WEBDAV_URL = "webdav_url"
-    const val WEBDAV_USER = "webdav_user"
-    const val WEBDAV_PASSWORD = "webdav_password"
     val DYNAMIC_SHORTCUT_ACTIONS = listOf(
         ACTION_NONE,
         ACTION_FREEZE_ALL,
@@ -167,12 +165,6 @@ object HailData {
     var webdavUrl
         get() = sp.getString(WEBDAV_URL, "")!!
         set(value) = sp.edit { putString(WEBDAV_URL, value) }
-    var webdavUser
-        get() = sp.getString(WEBDAV_USER, "")!!
-        set(value) = sp.edit { putString(WEBDAV_USER, value) }
-    var webdavPassword
-        get() = sp.getString(WEBDAV_PASSWORD, "")!!
-        set(value) = sp.edit { putString(WEBDAV_PASSWORD, value) }
 
     private val dir = "${app.filesDir.path}/v1"
     private val appsPath = "$dir/apps.json"

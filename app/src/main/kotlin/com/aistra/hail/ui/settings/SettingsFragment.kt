@@ -80,6 +80,13 @@ private data class RestoreUiState(
     val labels: Map<String, String>
 )
 
+private data class WebDavDialogState(
+    val url: String,
+    val user: String,
+    val password: String,
+    val credentialUnavailable: Boolean
+)
+
 class SettingsFragment : MainFragment(), MenuProvider {
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val createBackup = registerForActivityResult(CreateDocument("application/json")) { uri ->
@@ -109,7 +116,8 @@ class SettingsFragment : MainFragment(), MenuProvider {
         }
     }
     private var restoreState by mutableStateOf<RestoreUiState?>(null)
-    private var webdavDialog by mutableStateOf(false)
+    private var webdavDialog by mutableStateOf<WebDavDialogState?>(null)
+    private var webdavSaving by mutableStateOf(false)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val menuHost = requireActivity() as MenuHost
@@ -132,18 +140,30 @@ class SettingsFragment : MainFragment(), MenuProvider {
                                 onDismiss = { restoreState = null }
                             )
                         }
-                        if (webdavDialog) {
+                        webdavDialog?.let { state ->
                             WebDavSettingsDialog(
-                                initialUrl = HailData.webdavUrl,
-                                initialUser = HailData.webdavUser,
-                                initialPassword = HailData.webdavPassword,
+                                initialUrl = state.url,
+                                initialUser = state.user,
+                                initialPassword = state.password,
+                                credentialUnavailable = state.credentialUnavailable,
+                                saving = webdavSaving,
                                 onSave = { url, user, password ->
-                                    HailData.webdavUrl = url
-                                    HailData.webdavUser = user
-                                    HailData.webdavPassword = password
-                                    webdavDialog = false
+                                    webdavSaving = true
+                                    lifecycleScope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            HWebDavCredentials.save(WebDavCredentials(user, password))
+                                        }
+                                        if (result.isSuccess) {
+                                            HailData.webdavUrl = url
+                                            webdavDialog = null
+                                        } else {
+                                            result.exceptionOrNull()?.let(HLog::e)
+                                            HUI.showToast(R.string.msg_webdav_save_failed, true)
+                                        }
+                                        webdavSaving = false
+                                    }
                                 },
-                                onDismiss = { webdavDialog = false }
+                                onDismiss = { webdavDialog = null }
                             )
                         }
                     }
@@ -366,7 +386,7 @@ class SettingsFragment : MainFragment(), MenuProvider {
             preference(
                 key = "webdav_settings",
                 title = { Text(text = stringResource(R.string.action_webdav_settings)) },
-                onClick = { webdavDialog = true }
+                onClick = ::openWebDavSettings
             )
             preference(
                 key = "webdav_backup",
@@ -734,14 +754,26 @@ class SettingsFragment : MainFragment(), MenuProvider {
 
     private fun onWebDavBackup() {
         val url = HailData.webdavUrl
-        if (url.isBlank()) {
-            HUI.showToast(R.string.operation_failed, "WebDAV URL", true)
+        if (!WebDavUrl.isValid(url)) {
+            HUI.showToast(R.string.msg_webdav_invalid_url, true)
             return
         }
         lifecycleScope.launch {
+            val credentials = withContext(Dispatchers.IO) {
+                HWebDavCredentials.load()
+            }.getOrElse {
+                HLog.e(it)
+                HUI.showToast(R.string.msg_webdav_credentials_unavailable, true)
+                return@launch
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    HWebDav.upload(url, HailData.webdavUser, HailData.webdavPassword, buildBackupJson())
+                    HWebDav.upload(
+                        url,
+                        credentials?.username.orEmpty(),
+                        credentials?.password.orEmpty(),
+                        buildBackupJson()
+                    )
                 }
             }
             result.onSuccess { HUI.showToast(R.string.msg_backup_success) }
@@ -754,17 +786,46 @@ class SettingsFragment : MainFragment(), MenuProvider {
 
     private fun onWebDavRestore() {
         val url = HailData.webdavUrl
-        if (url.isBlank()) {
-            HUI.showToast(R.string.operation_failed, "WebDAV URL", true)
+        if (!WebDavUrl.isValid(url)) {
+            HUI.showToast(R.string.msg_webdav_invalid_url, true)
             return
         }
         lifecycleScope.launch {
+            val credentials = withContext(Dispatchers.IO) {
+                HWebDavCredentials.load()
+            }.getOrElse {
+                HLog.e(it)
+                HUI.showToast(R.string.msg_webdav_credentials_unavailable, true)
+                return@launch
+            }
             val result = withContext(Dispatchers.IO) {
-                runCatching { HWebDav.download(url, HailData.webdavUser, HailData.webdavPassword) }
+                runCatching {
+                    HWebDav.download(
+                        url,
+                        credentials?.username.orEmpty(),
+                        credentials?.password.orEmpty()
+                    )
+                }
             }
             result.onSuccess(::prepareRestore).onFailure {
+                HLog.e(it)
                 HUI.showToast(R.string.operation_failed, "WebDAV: ${it.message}", true)
             }
+        }
+    }
+
+    private fun openWebDavSettings() {
+        if (webdavDialog != null) return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { HWebDavCredentials.load() }
+            result.exceptionOrNull()?.let(HLog::e)
+            val credentials = result.getOrNull()
+            webdavDialog = WebDavDialogState(
+                url = HailData.webdavUrl,
+                user = credentials?.username.orEmpty(),
+                password = credentials?.password.orEmpty(),
+                credentialUnavailable = result.isFailure
+            )
         }
     }
 

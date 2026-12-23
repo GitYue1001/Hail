@@ -165,9 +165,12 @@
     <string name="action_webdav_settings">WebDAV 设置</string>
     <string name="action_webdav_backup">备份到 WebDAV</string>
     <string name="action_webdav_restore">从 WebDAV 恢复</string>
-    <string name="webdav_url">文件地址（http/https）</string>
+    <string name="webdav_url">文件地址（仅 HTTPS）</string>
     <string name="webdav_user">用户名</string>
     <string name="webdav_password">密码</string>
+    <string name="msg_webdav_invalid_url">请输入有效的 HTTPS 地址</string>
+    <string name="msg_webdav_credentials_unavailable">无法读取已保存的 WebDAV 凭据，请重新输入。</string>
+    <string name="msg_webdav_save_failed">无法保护 WebDAV 凭据</string>
     <string name="title_restore_apps">从备份恢复应用</string>
     <string name="msg_restore_merge">合并到当前列表 · 冲突模式由你选择</string>
     <plurals name="msg_missing_apps">

@@ -168,9 +168,12 @@
     <string name="action_webdav_settings">WebDAV settings</string>
     <string name="action_webdav_backup">Back up to WebDAV</string>
     <string name="action_webdav_restore">Restore from WebDAV</string>
-    <string name="webdav_url">File URL (http/https)</string>
+    <string name="webdav_url">File URL (HTTPS only)</string>
     <string name="webdav_user">Username</string>
     <string name="webdav_password">Password</string>
+    <string name="msg_webdav_invalid_url">Enter a valid HTTPS URL</string>
+    <string name="msg_webdav_credentials_unavailable">Stored WebDAV credentials could not be read. Enter them again.</string>
+    <string name="msg_webdav_save_failed">Could not protect WebDAV credentials</string>
     <string name="title_restore_apps">Restore apps from backup</string>
     <string name="msg_restore_merge">Merge into current list · choose the mode for conflicts</string>
     <plurals name="msg_missing_apps">

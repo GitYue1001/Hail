@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.aistra.hail.R
 import com.aistra.hail.app.BackupApp
 import com.aistra.hail.app.BackupData
+import com.aistra.hail.utils.WebDavUrl
 
 @Composable
 fun RestoreAppsDialog(
@@ -217,21 +218,39 @@ fun WebDavSettingsDialog(
     initialUrl: String,
     initialUser: String,
     initialPassword: String,
+    credentialUnavailable: Boolean,
+    saving: Boolean,
     onSave: (String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var url by remember { mutableStateOf(initialUrl) }
     var user by remember { mutableStateOf(initialUser) }
     var password by remember { mutableStateOf(initialPassword) }
+    var invalidUrl by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.action_webdav_settings)) },
         text = {
             Column {
+                if (credentialUnavailable) {
+                    Text(
+                        text = stringResource(R.string.msg_webdav_credentials_unavailable),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 OutlinedTextField(
-                    value = url, onValueChange = { url = it },
+                    value = url, onValueChange = {
+                        url = it
+                        invalidUrl = false
+                    },
                     label = { Text(stringResource(R.string.webdav_url)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    isError = invalidUrl,
+                    supportingText = if (invalidUrl) {
+                        { Text(stringResource(R.string.msg_webdav_invalid_url)) }
+                    } else null
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -249,12 +268,25 @@ fun WebDavSettingsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(url.trim(), user.trim(), password) }) {
+            TextButton(
+                enabled = !saving,
+                onClick = {
+                    val trimmedUrl = url.trim()
+                    if (WebDavUrl.isValid(trimmedUrl)) {
+                        invalidUrl = false
+                        onSave(trimmedUrl, user.trim(), password)
+                    } else {
+                        invalidUrl = true
+                    }
+                }
+            ) {
                 Text(stringResource(android.R.string.ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(enabled = !saving, onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
         }
     )
 }
