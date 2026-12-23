@@ -1,11 +1,13 @@
 package com.aistra.hail.ui.home
 
+import android.content.res.ColorStateList
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -24,6 +26,7 @@ class PagerAdapter(
     private var loadIconJob: Job? = null
     lateinit var onItemClickListener: OnItemClickListener
     lateinit var onItemLongClickListener: OnItemLongClickListener
+    var multiselect = false
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder = ViewHolder(
         LayoutInflater.from(parent.context).inflate(R.layout.item_home, parent, false)
@@ -31,8 +34,10 @@ class PagerAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val info = currentList[position]
+        val selected = info in selectedList
         flags[info.packageName] = info.getFlag(selectedList)
         holder.itemView.run {
+            isSelected = multiselect && selected
             setOnClickListener { onItemClickListener.onItemClick(info) }
             setOnLongClickListener { onItemLongClickListener.onItemLongClick(info) }
             findViewById<ImageView>(R.id.app_icon).run {
@@ -49,6 +54,20 @@ class PagerAdapter(
                     colorFilter = null
                 }
             }
+            findViewById<ImageView>(R.id.app_selection).apply {
+                isVisible = multiselect
+                setImageResource(
+                    if (selected) R.drawable.ic_check_box else R.drawable.ic_check_box_outline_blank
+                )
+                imageTintList = ColorStateList.valueOf(
+                    MaterialColors.getColor(
+                        this,
+                        if (selected) androidx.appcompat.R.attr.colorPrimary
+                        else com.google.android.material.R.attr.colorOnSurfaceVariant
+                    )
+                )
+                alpha = if (selected) 1f else 0.72f
+            }
             findViewById<TextView>(R.id.app_name).run {
                 text = buildString {
                     if (!HailData.grayscaleIcon && info.state == AppInfo.State.FROZEN) append("\u2744\uFE0F")
@@ -57,10 +76,6 @@ class PagerAdapter(
                 }
                 isEnabled = !HailData.grayscaleIcon || info.state != AppInfo.State.FROZEN
                 when {
-                    info in selectedList -> setTextColor(
-                        MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
-                    )
-
                     info.state == AppInfo.State.NOT_FOUND -> setTextColor(
                         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError)
                     )
@@ -74,6 +89,10 @@ class PagerAdapter(
 
     fun onDestroy() {
         if (loadIconJob?.isActive == true) loadIconJob?.cancel()
+    }
+
+    fun notifySelectionChanged() {
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
     }
 
     private class HomeDiff(

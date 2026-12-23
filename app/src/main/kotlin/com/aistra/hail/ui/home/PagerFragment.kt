@@ -51,9 +51,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import kotlin.math.abs
 
 class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAdapter.OnItemLongClickListener,
-    MenuProvider {
+    MenuProvider, RecyclerView.OnItemTouchListener {
     private var query: String = String()
     private var _binding: FragmentPagerBinding? = null
     private val binding get() = _binding!!
@@ -67,6 +68,15 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     private val tabs: TabLayout? get() = (parentFragment as? HomeFragment)?.binding?.tabs
     private val adapter: HomeAdapter? get() = (parentFragment as? HomeFragment)?.binding?.pager?.adapter as? HomeAdapter
     private val tag: Pair<String, Int>? get() = tabs?.let { HailData.tags.getOrNull(it.selectedTabPosition) }
+    private var dragCandidate: AppInfo? = null
+    private var dragActive = false
+    private var downX = 0f
+    private var downY = 0f
+    private var dragTouchSlop = 0f
+    private var dragAnchorPosition = -1
+    private var dragCurrentPosition = -1
+    private var dragBaseSelected: Set<AppInfo> = emptySet()
+    private var dragSelect = true
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -78,7 +88,9 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             onItemClickListener = this@PagerFragment
             onItemLongClickListener = this@PagerFragment
         }
+        dragTouchSlop = ViewConfiguration.get(requireContext()).scaledTouchSlop.toFloat()
         binding.recyclerView.run {
+            addOnItemTouchListener(this@PagerFragment)
             layoutManager = GridLayoutManager(
                 activity, resources.getInteger(
                     if (HailData.compactIcon) R.integer.home_span_compact else R.integer.home_span
@@ -108,6 +120,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             }
             applyDefaultInsetter { marginRelative(isRtl, start = !isLandscape, end = true) }
         }
+        binding.selectAll.setOnClickListener { toggleSelectAllVisible() }
         return binding.root
     }
 
@@ -129,6 +142,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             setListFrozen(true)
             true
         }
+        applyMultiselectUi()
     }
 
     private fun updateCurrentList() = HailData.visibleCheckedList.filter {
@@ -149,6 +163,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             )
         }
         app.setAutoFreezeService()
+        updateSelectionControls()
     }
 
     private fun updateBarTitle() {
@@ -157,12 +172,142 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             else getString(R.string.app_name)
     }
 
+    private fun updateSelectionUi() {
+        updateBarTitle()
+        updateSelectionControls()
+    }
+
+    private fun updateSelectionControls() {
+        val visible = if (this::pagerAdapter.isInitialized) pagerAdapter.currentList else emptyList()
+        binding.selectionControls.isVisible = multiselect
+        binding.selectAll.isEnabled = multiselect && visible.isNotEmpty()
+        binding.selectAll.isChecked = multiselect && HomeSelection.allSelected(selectedList, visible)
+    }
+
+    private fun applyMultiselectUi() {
+        (parentFragment as? HomeFragment)?.binding?.pager?.isUserInputEnabled = !multiselect
+        binding.refresh.isEnabled = !multiselect
+        if (multiselect) binding.refresh.isRefreshing = false
+        if (pagerAdapter.multiselect != multiselect) {
+            pagerAdapter.multiselect = multiselect
+            pagerAdapter.notifySelectionChanged()
+        }
+        updateSelectionControls()
+    }
+
+    private fun toggleSelectAllVisible() {
+        val visible = pagerAdapter.currentList
+        if (visible.isEmpty()) return
+        if (HomeSelection.allSelected(selectedList, visible)) {
+            HomeSelection.deselect(selectedList, visible)
+        } else {
+            HomeSelection.selectAll(selectedList, visible)
+        }
+        pagerAdapter.notifySelectionChanged()
+        updateSelectionUi()
+    }
+
+    private fun positionAt(recyclerView: RecyclerView, x: Float, y: Float): Int? {
+        val child = recyclerView.findChildViewUnder(x, y) ?: return null
+        val position = recyclerView.getChildAdapterPosition(child)
+        return position.takeIf { it != RecyclerView.NO_POSITION && it in pagerAdapter.currentList.indices }
+    }
+
+    private fun applyDragRange(currentPosition: Int): Boolean {
+        if (dragAnchorPosition !in pagerAdapter.currentList.indices || currentPosition == dragCurrentPosition) {
+            return false
+        }
+        dragCurrentPosition = currentPosition
+        val changed = HomeSelection.applyRange(
+            selectedList,
+            dragBaseSelected,
+            pagerAdapter.currentList,
+            (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount ?: return false,
+            dragAnchorPosition,
+            currentPosition,
+            dragSelect
+        )
+        changed.forEach(pagerAdapter::notifyItemChanged)
+        return changed.isNotEmpty()
+    }
+
+    private fun beginSelectionDrag(recyclerView: RecyclerView, start: AppInfo, event: MotionEvent): Boolean {
+        val anchorPosition = pagerAdapter.currentList.indexOf(start)
+        if (anchorPosition < 0) return false
+        dragActive = true
+        dragCandidate = null
+        dragAnchorPosition = anchorPosition
+        dragCurrentPosition = -1
+        dragBaseSelected = selectedList.toSet()
+        dragSelect = start !in dragBaseSelected
+        return applyDragRange(positionAt(recyclerView, event.x, event.y) ?: anchorPosition)
+    }
+
+    private fun resetDrag() {
+        dragCandidate = null
+        dragActive = false
+        dragAnchorPosition = -1
+        dragCurrentPosition = -1
+        dragBaseSelected = emptySet()
+    }
+
+    override fun onInterceptTouchEvent(recyclerView: RecyclerView, event: MotionEvent): Boolean {
+        if (!multiselect) {
+            resetDrag()
+            return false
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                resetDrag()
+                positionAt(recyclerView, event.x, event.y)?.let {
+                    dragCandidate = pagerAdapter.currentList[it]
+                    downX = event.x
+                    downY = event.y
+                }
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (dragActive) return true
+                val candidate = dragCandidate ?: return false
+                val dx = abs(event.x - downX)
+                val dy = abs(event.y - downY)
+                if (dy > dragTouchSlop && dy >= dx) {
+                    dragCandidate = null
+                    return false
+                }
+                if (dx > dragTouchSlop && dx > dy) {
+                    if (beginSelectionDrag(recyclerView, candidate, event)) updateSelectionUi()
+                    return true
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetDrag()
+        }
+        return false
+    }
+
+    override fun onTouchEvent(recyclerView: RecyclerView, event: MotionEvent) {
+        if (!dragActive) return
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                positionAt(recyclerView, event.x, event.y)?.let {
+                    if (applyDragRange(it)) updateSelectionUi()
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetDrag()
+        }
+    }
+
+    override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+
     override fun onItemClick(info: AppInfo) {
         if (multiselect) {
-            if (info in selectedList) selectedList.remove(info)
-            else selectedList.add(info)
-            updateCurrentList()
-            updateBarTitle()
+            if (HomeSelection.toggle(selectedList, info)) {
+                val position = pagerAdapter.currentList.indexOf(info)
+                if (position >= 0) pagerAdapter.notifyItemChanged(position)
+                updateSelectionUi()
+            }
             return
         }
         if (info.applicationInfo == null) {
@@ -286,11 +431,11 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
         }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun deselect(update: Boolean = true) {
+    private fun deselect() {
         selectedList.clear()
-        if (!update) return
         updateCurrentList()
-        updateBarTitle()
+        pagerAdapter.notifySelectionChanged()
+        updateSelectionUi()
     }
 
     private fun onMultiSelect() {
@@ -341,14 +486,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
                     deselect()
                 }
             }
-        }.setNegativeButton(R.string.action_deselect) { _, _ ->
-            deselect()
-        }.setNeutralButton(R.string.action_select_all) { _, _ ->
-            selectedList.addAll(pagerAdapter.currentList.filterNot { it in selectedList })
-            updateCurrentList()
-            updateBarTitle()
-            onMultiSelect()
-        }.show()
+        }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun triStateTagDialog() {
@@ -565,10 +703,13 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             R.id.action_multiselect -> {
                 multiselect = !multiselect
                 item.updateIcon()
+                applyMultiselectUi()
                 if (multiselect) {
-                    updateBarTitle()
+                    updateSelectionUi()
                     HUI.showToast(R.string.tap_to_select)
-                } else deselect()
+                } else {
+                    deselect()
+                }
             }
 
             R.id.action_freeze_current -> setListFrozen(true, pagerAdapter.currentList.filterNot { it.whitelisted })
@@ -622,6 +763,8 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     override fun onDestroyView() {
         activity?.fab?.setOnClickListener(null)
         activity?.fab?.setOnLongClickListener(null)
+        _binding?.recyclerView?.removeOnItemTouchListener(this)
+        resetDrag()
         pagerAdapter.onDestroy()
         super.onDestroyView()
         _binding = null

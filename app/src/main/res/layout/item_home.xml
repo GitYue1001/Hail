@@ -9,12 +9,26 @@
               android:orientation="vertical"
               tools:viewBindingIgnore="true">
 
-    <ImageView
+    <FrameLayout
+        android:layout_width="@dimen/app_icon_size"
+        android:layout_height="@dimen/app_icon_size">
+
+        <ImageView
             android:id="@+id/app_icon"
-            android:layout_width="@dimen/app_icon_size"
-            android:layout_height="@dimen/app_icon_size"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:contentDescription="@null"
             android:padding="@dimen/padding_small"/>
+
+        <ImageView
+            android:id="@+id/app_selection"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="bottom|end"
+            android:contentDescription="@null"
+            android:elevation="2dp"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <com.google.android.material.textview.MaterialTextView
             android:id="@+id/app_name"
