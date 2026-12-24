@@ -1,3 +1,7 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -13,6 +17,18 @@ android {
         workingDir = rootDir
         commandLine = "git log -1 --pretty=%s".split(" ")
     }.standardOutput.asText.get().trim()
+    val commitCount = providers.exec {
+        workingDir = rootDir
+        commandLine = "git rev-list --count HEAD".split(" ")
+    }.standardOutput.asText.get().trim().toInt()
+    val isDirty = providers.exec {
+        workingDir = rootDir
+        commandLine = "git status --porcelain --untracked-files=normal".split(" ")
+    }.standardOutput.asText.get().isNotBlank()
+    val dirtySuffix = if (isDirty) {
+        "-dirty-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+    } else ""
+    val buildSuffix = "-fork-$commitHash$dirtySuffix"
 
     namespace = "com.aistra.hail"
     compileSdk = 36
@@ -21,19 +37,23 @@ android {
         applicationId = "com.aistra.hail"
         minSdk = 23
         targetSdk = 36
-        versionCode = 35
+        versionCode = 35 * 1_000_000 + commitCount
         versionName = "1.11.0"
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-g$commitHash"
+            versionNameSuffix = "-fork-debug-$commitHash$dirtySuffix"
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (!commitSubject.startsWith("[release]")) versionNameSuffix = "-g$commitHash"
+            versionNameSuffix = if (commitSubject.startsWith("[release]")) {
+                "-fork$dirtySuffix"
+            } else {
+                buildSuffix
+            }
             signingConfig = if (signingProps.exists()) {
                 val props = `java.util`.Properties().apply { load(signingProps.reader()) }
                 signingConfigs.create("release") {
