@@ -38,6 +38,24 @@ class HomeSelectionTest {
     }
 
     @Test
+    fun homeSortingOrdersPinnedThenNonWhitelistedBeforeWhitelisted() {
+        val items = listOf(
+            HomeSortKey(pinned = false, whitelisted = true),
+            HomeSortKey(pinned = false, whitelisted = false),
+            HomeSortKey(pinned = true, whitelisted = true)
+        )
+
+        assertEquals(
+            listOf(
+                HomeSortKey(pinned = true, whitelisted = true),
+                HomeSortKey(pinned = false, whitelisted = false),
+                HomeSortKey(pinned = false, whitelisted = true)
+            ),
+            items.sortedWith(HomeSorting::compare)
+        )
+    }
+
+    @Test
     fun extendingDownAtLastColumnSelectsWholeRows() {
         val items = (0 until 12).map { "app$it" }
         val selected = mutableListOf<String>()

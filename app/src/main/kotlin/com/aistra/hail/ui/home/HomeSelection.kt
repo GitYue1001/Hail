@@ -79,3 +79,16 @@ object HomeSelection {
         return changed
     }
 }
+
+data class HomeSortKey(
+    val pinned: Boolean,
+    val whitelisted: Boolean
+)
+
+object HomeSorting {
+    fun compare(a: HomeSortKey, b: HomeSortKey): Int = when {
+        a.pinned != b.pinned -> if (a.pinned) -1 else 1
+        a.whitelisted != b.whitelisted -> if (a.whitelisted) 1 else -1
+        else -> 0
+    }
+}
