@@ -8,6 +8,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.widget.ImageView
 import androidx.collection.LruCache
+import androidx.core.graphics.drawable.toBitmap
 import com.aistra.hail.R
 import com.aistra.hail.app.HailData
 import kotlinx.coroutines.*
@@ -85,9 +86,23 @@ object AppIconCache : CoroutineScope {
             loader = AppIconLoader(size, shrinkNonAdaptiveIcons, context)
             appIconLoaders[size] = loader
         }
-        val bitmap = IconPack.loadIcon(info.packageName) ?: loader.loadIcon(info, false)
+        val bitmap = runCatching { IconPack.loadIcon(info.packageName) }.getOrNull()
+            ?: runCatching { loader.loadIcon(info, false) }.getOrNull()
+            ?: loadFallbackBitmap(context, info, size)
         put(info.packageName, userId, size, bitmap)
         return bitmap
+    }
+
+    private fun loadFallbackBitmap(context: Context, info: ApplicationInfo, size: Int): Bitmap {
+        val packageManager = context.packageManager
+        val drawable = runCatching {
+            packageManager.getLaunchIntentForPackage(info.packageName)?.component?.let {
+                packageManager.getActivityIcon(it)
+            }
+        }.getOrNull() ?: runCatching {
+            info.loadIcon(packageManager)
+        }.getOrNull() ?: packageManager.defaultActivityIcon
+        return drawable.toBitmap(size, size, Bitmap.Config.ARGB_8888)
     }
 
     @JvmStatic
@@ -98,7 +113,8 @@ object AppIconCache : CoroutineScope {
         view: ImageView,
         setColorFilter: Boolean = false
     ): Job {
-        return launch {
+        (view.getTag(R.id.icon_load_job) as? Job)?.cancel()
+        val job = launch(start = CoroutineStart.LAZY) {
             val size = view.measuredWidth.let {
                 if (it > 0) it else context.resources.getDimensionPixelSize(R.dimen.app_icon_size)
             }
@@ -131,5 +147,8 @@ object AppIconCache : CoroutineScope {
             }
             view.colorFilter = if (setColorFilter) cf else null
         }
+        view.setTag(R.id.icon_load_job, job)
+        job.start()
+        return job
     }
 }
