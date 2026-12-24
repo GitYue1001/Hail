@@ -57,9 +57,9 @@ class QSTileService : TileService() {
     private fun updateTile() {
         qsTile.icon = Icon.createWithResource(
             this, when (HailData.tileAction) {
-                HailData.ACTION_UNFREEZE_ALL -> R.drawable.ic_round_unfrozen
-                HailData.ACTION_LOCK, HailData.ACTION_LOCK_FREEZE -> R.drawable.ic_outline_lock
-                else -> R.drawable.ic_round_frozen
+                HailData.ACTION_UNFREEZE_ALL -> R.drawable.ic_qs_tile_unfrozen
+                HailData.ACTION_LOCK, HailData.ACTION_LOCK_FREEZE -> R.drawable.ic_qs_tile_lock
+                else -> R.drawable.ic_qs_tile_frozen
             }
         )
         qsTile.label =
