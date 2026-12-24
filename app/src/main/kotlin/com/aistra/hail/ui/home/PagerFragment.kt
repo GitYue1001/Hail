@@ -445,54 +445,57 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     }
 
     private fun onMultiSelect() {
+        val allWhitelisted = selectedList.all { it.whitelisted }
+        val anyWhitelisted = selectedList.any { it.whitelisted }
+        val actions = mutableListOf<Pair<Int, () -> Unit>>()
+        actions += R.string.action_freeze to {
+            setListFrozen(true, selectedList, false)
+            deselect()
+        }
+        actions += R.string.action_unfreeze to {
+            setListFrozen(false, selectedList, false)
+            deselect()
+        }
+        actions += R.string.action_tag_set to { triStateTagDialog() }
+        if (!allWhitelisted) {
+            actions += R.string.action_whitelist to { setSelectedWhitelisted(true) }
+        }
+        if (anyWhitelisted) {
+            actions += R.string.action_remove_whitelist to { setSelectedWhitelisted(false) }
+        }
+        actions += R.string.action_export_clipboard to {
+            exportToClipboard(selectedList)
+            deselect()
+        }
+        actions += R.string.action_remove_home to {
+            selectedList.forEach { removeCheckedApp(it.packageName, false) }
+            HailData.saveApps()
+            deselect()
+        }
+        actions += R.string.action_unfreeze_remove_home to {
+            setListFrozen(false, selectedList, false)
+            selectedList.forEach {
+                if (!AppManager.isAppFrozen(it.packageName)) removeCheckedApp(it.packageName, false)
+            }
+            HailData.saveApps()
+            deselect()
+        }
+
         MaterialAlertDialogBuilder(activity).setTitle(
             getString(
                 R.string.msg_selected, selectedList.size.toString()
             )
         ).setItems(
-            intArrayOf(
-                R.string.action_freeze,
-                R.string.action_unfreeze,
-                R.string.action_tag_set,
-                R.string.action_export_clipboard,
-                R.string.action_remove_home,
-                R.string.action_unfreeze_remove_home
-            ).map { getString(it) }.toTypedArray()
+            actions.map { getString(it.first) }.toTypedArray()
         ) { _, which ->
-            when (which) {
-                0 -> {
-                    setListFrozen(true, selectedList, false)
-                    deselect()
-                }
-
-                1 -> {
-                    setListFrozen(false, selectedList, false)
-                    deselect()
-                }
-
-                2 -> triStateTagDialog()
-
-                3 -> {
-                    exportToClipboard(selectedList)
-                    deselect()
-                }
-
-                4 -> {
-                    selectedList.forEach { removeCheckedApp(it.packageName, false) }
-                    HailData.saveApps()
-                    deselect()
-                }
-
-                5 -> {
-                    setListFrozen(false, selectedList, false)
-                    selectedList.forEach {
-                        if (!AppManager.isAppFrozen(it.packageName)) removeCheckedApp(it.packageName, false)
-                    }
-                    HailData.saveApps()
-                    deselect()
-                }
-            }
+            actions[which].second()
         }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun setSelectedWhitelisted(whitelisted: Boolean) {
+        selectedList.forEach { it.whitelisted = whitelisted }
+        HailData.saveApps()
+        deselect()
     }
 
     private fun triStateTagDialog() {
