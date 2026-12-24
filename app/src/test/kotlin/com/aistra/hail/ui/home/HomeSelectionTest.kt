@@ -38,18 +38,22 @@ class HomeSelectionTest {
     }
 
     @Test
-    fun homeSortingOrdersPinnedThenNonWhitelistedBeforeWhitelisted() {
+    fun homeSortingOrdersPinnedThenWhitelistThenFrozen() {
         val items = listOf(
-            HomeSortKey(pinned = false, whitelisted = true),
-            HomeSortKey(pinned = false, whitelisted = false),
-            HomeSortKey(pinned = true, whitelisted = true)
+            HomeSortKey(pinned = false, whitelisted = true, frozen = true),
+            HomeSortKey(pinned = false, whitelisted = false, frozen = true),
+            HomeSortKey(pinned = false, whitelisted = false, frozen = false),
+            HomeSortKey(pinned = false, whitelisted = true, frozen = false),
+            HomeSortKey(pinned = true, whitelisted = true, frozen = true)
         )
 
         assertEquals(
             listOf(
-                HomeSortKey(pinned = true, whitelisted = true),
-                HomeSortKey(pinned = false, whitelisted = false),
-                HomeSortKey(pinned = false, whitelisted = true)
+                HomeSortKey(pinned = true, whitelisted = true, frozen = true),
+                HomeSortKey(pinned = false, whitelisted = false, frozen = false),
+                HomeSortKey(pinned = false, whitelisted = false, frozen = true),
+                HomeSortKey(pinned = false, whitelisted = true, frozen = false),
+                HomeSortKey(pinned = false, whitelisted = true, frozen = true)
             ),
             items.sortedWith(HomeSorting::compare)
         )

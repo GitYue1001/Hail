@@ -152,10 +152,10 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
         )) || FuzzySearch.search(it.packageName, query) || FuzzySearch.search(
             it.name.toString(), query
         ) || PinyinSearch.searchPinyinAll(it.name.toString(), query))
-    }.map { it to HomeSortKey(it.pinned, it.whitelisted) }.sortedWith { left, right ->
+    }.map { it to AppManager.isAppFrozen(it.packageName) }.sortedWith { left, right ->
         val priority = HomeSorting.compare(
-            left.second,
-            right.second
+            HomeSortKey(left.first.pinned, left.first.whitelisted, left.second),
+            HomeSortKey(right.first.pinned, right.first.whitelisted, right.second)
         )
         if (priority != 0) priority else NameComparator.compare(left.first, right.first)
     }.map { it.first }.let {
