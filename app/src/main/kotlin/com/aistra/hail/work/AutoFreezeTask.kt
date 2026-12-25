@@ -6,6 +6,7 @@ import com.aistra.hail.app.AppInfo
 import com.aistra.hail.app.AppManager
 import com.aistra.hail.app.HailData
 import com.aistra.hail.services.AutoFreezeService
+import com.aistra.hail.utils.HMedia
 import com.aistra.hail.utils.HLog
 import com.aistra.hail.utils.HSystem
 
@@ -20,8 +21,9 @@ object AutoFreezeTask {
             return true
         }
         val checkedList = HailData.visibleCheckedList
-        val skipReasons = checkedList.mapNotNull { skipReason(context, it) }
-        val toFreeze = checkedList.filter { skipReason(context, it) == null }
+        val playingPackages = HMedia.activePlaybackPackages(context)
+        val skipReasons = checkedList.mapNotNull { skipReason(context, it, playingPackages) }
+        val toFreeze = checkedList.filter { skipReason(context, it, playingPackages) == null }
         val result = AppManager.setListFrozen(true, *toFreeze.toTypedArray())
         HLog.i(
             "AutoFreeze", "run checked=${checkedList.size} toFreeze=${toFreeze.size} " +
@@ -35,13 +37,18 @@ object AutoFreezeTask {
         }
     }
 
-    private fun skipReason(context: Context, appInfo: AppInfo): String? = when {
+    private fun skipReason(
+        context: Context,
+        appInfo: AppInfo,
+        playingPackages: Set<String>
+    ): String? = when {
         AppManager.isAppFrozen(appInfo.packageName) -> "frozen"
         appInfo.whitelisted -> "whitelisted"
         HailData.skipForegroundApp && appInfo.packageName == lockedForegroundPkg -> "foreground"
         HailData.skipNotifyingApp && AutoFreezeService.instanceOrNull?.activeNotifications?.any {
             it.packageName == appInfo.packageName
         } == true -> "notifying"
+        appInfo.packageName in playingPackages -> "playing"
 
         else -> null
     }
