@@ -1,15 +1,33 @@
 [English](README.md) | 简体中文 | [日本語](README.ja.md)
 
-# 雹 Hail
+# 雹 Hail（Fork）
 
-[![Android CI status](https://github.com/aistra0528/Hail/workflows/Android%20CI/badge.svg)](https://github.com/aistra0528/Hail/actions)
-[![翻译状态](https://hosted.weblate.org/widgets/hail/-/svg-badge.svg)](https://hosted.weblate.org/engage/hail/)
-[![Downloads](https://img.shields.io/github/downloads/aistra0528/Hail/total.svg)](https://github.com/aistra0528/Hail/releases)
-[![License](https://img.shields.io/github/license/aistra0528/Hail)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/GitYue1001/Hail/total.svg)](https://github.com/GitYue1001/Hail/releases)
+[![License](https://img.shields.io/github/license/GitYue1001/Hail)](LICENSE)
 
-雹是一款用于冻结 Android 应用的自由软件。[GitHub Releases](https://github.com/aistra0528/Hail/releases)
+雹是一款用于冻结 Android 应用的自由软件。[GitHub Releases](https://github.com/GitYue1001/Hail/releases)
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/com.aistra.hail/)
+## 关于本 Fork
+
+这是 [aistra0528/Hail](https://github.com/aistra0528/Hail) 的个人 fork，增加了备份恢复与界面改进。
+下载 Fork 版本请前往 [GitYue1001/Hail Releases](https://github.com/GitYue1001/Hail/releases)；
+上游 Releases 与 F-Droid 版本不包含这些改动。
+
+### 相比上游的改动
+
+- **备份与恢复**：本地与 WebDAV 备份恢复、记住本地备份文件夹、WebDAV 目录与文件名分离、Zotero 8 User-Agent 选项、WebDAV 凭据加密与仅限 HTTPS。
+- **首页与应用页**：已选应用置顶收纳、滑动多选、批量加入白名单、按白名单与冻结状态排序。
+- **自动冻结**：跳过正在播放媒体的应用。
+- **兼容性**：快捷设置磁贴修复、应用图标读取容错。
+- **版本与分发**：独立 fork 版本号、专用 release 签名。
+
+完整改动与下载以 [Releases](https://github.com/GitYue1001/Hail/releases) 为准。
+
+### 安装与签名
+
+- 本 Fork 与上游使用相同的包名（`com.aistra.hail`），但采用专用签名。不能与上游版本共存，也不能直接覆盖上游版本；安装前需先卸载上游版本，这会清除应用数据。
+- 之前使用 debug 签名的 fork 快照不能直接升级到专用签名版本，需卸载一次后重新安装。
+- 以后使用同一专用密钥签名的 fork 版本可以直接覆盖升级。
 
 <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="32%" /> <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="32%" /> <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="32%" />
 

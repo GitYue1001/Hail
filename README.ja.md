@@ -1,15 +1,33 @@
 [English](README.md) | [简体中文](README.zh_CN.md) | 日本語
 
-# 雹 Hail
+# 雹 Hail（Fork）
 
-[![Android CI status](https://github.com/aistra0528/Hail/workflows/Android%20CI/badge.svg)](https://github.com/aistra0528/Hail/actions)
-[![翻訳状態](https://hosted.weblate.org/widgets/hail/-/svg-badge.svg)](https://hosted.weblate.org/engage/hail/)
-[![Downloads](https://img.shields.io/github/downloads/aistra0528/Hail/total.svg)](https://github.com/aistra0528/Hail/releases)
-[![License](https://img.shields.io/github/license/aistra0528/Hail)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/GitYue1001/Hail/total.svg)](https://github.com/GitYue1001/Hail/releases)
+[![License](https://img.shields.io/github/license/GitYue1001/Hail)](LICENSE)
 
-雹は、Androidアプリを凍結するための自由ソフトウェアです。[GitHub Releases](https://github.com/aistra0528/Hail/releases)
+雹は、Androidアプリを凍結するための自由ソフトウェアです。[GitHub Releases](https://github.com/GitYue1001/Hail/releases)
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/com.aistra.hail/)
+## このフォークについて
+
+これは [aistra0528/Hail](https://github.com/aistra0528/Hail) の個人フォークで、バックアップ／復元と UI の改善を追加しています。
+フォーク版は [GitYue1001/Hail Releases](https://github.com/GitYue1001/Hail/releases) からのみダウンロードしてください。
+上流のリリースや F-Droid 版にはこれらの変更は含まれません。
+
+### 上流との主な違い
+
+- **バックアップと復元**：ローカルおよび WebDAV のバックアップ／復元、ローカルバックアップフォルダーの保存、WebDAV のディレクトリとファイル名の分離、Zotero 8 User-Agent オプション、WebDAV 認証情報の暗号化と HTTPS 限定。
+- **ホームとアプリ画面**：選択済みアプリのピン留め、スワイプ選択、ホワイトリストへの一括追加、ホワイトリストと凍結状態による並び替え。
+- **自動凍結**：メディアを再生中のアプリをスキップ。
+- **互換性**：クイック設定タイルの修正、アプリアイコン読み込みの耐障害性。
+- **バージョン**：フォーク独自のバージョン表記と専用のリリース署名キー。
+
+詳細とダウンロードは [Releases](https://github.com/GitYue1001/Hail/releases) を参照してください。
+
+### インストールと署名
+
+- このフォークは上流と同じパッケージ名（`com.aistra.hail`）を使用しますが、専用の署名キーで署名されています。上流版と共存したり、上流版を上書き更新したりすることはできません。上流版をインストールするには先にアンインストールが必要で、アプリデータは消去されます。
+- 以前のデバッグ署名フォーク版は上書き更新できません。専用署名版をインストールする前に一度アンインストールしてください。
+- 同じ専用キーで署名された今後のフォーク版は、以前のフォーク版に上書きインストールできます。
 
 <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="32%" /> <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="32%" /> <img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="32%" />
 

@@ -1,16 +1,41 @@
 English | [简体中文](README.zh_CN.md) | [日本語](README.ja.md)
 
-# Hail 雹
+# Hail 雹 (Fork)
 
-[![Android CI status](https://github.com/aistra0528/Hail/workflows/Android%20CI/badge.svg)](https://github.com/aistra0528/Hail/actions)
-[![Translation status](https://hosted.weblate.org/widgets/hail/-/svg-badge.svg)](https://hosted.weblate.org/engage/hail/)
-[![Downloads](https://img.shields.io/github/downloads/aistra0528/Hail/total.svg)](https://github.com/aistra0528/Hail/releases)
-[![License](https://img.shields.io/github/license/aistra0528/Hail)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/GitYue1001/Hail/total.svg)](https://github.com/GitYue1001/Hail/releases)
+[![License](https://img.shields.io/github/license/GitYue1001/Hail)](LICENSE)
 
 Hail is a free-as-in-freedom software to freeze Android
-apps. [GitHub Releases](https://github.com/aistra0528/Hail/releases)
+apps. [GitHub Releases](https://github.com/GitYue1001/Hail/releases)
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/com.aistra.hail/)
+## About this fork
+
+This is a personal fork of [aistra0528/Hail](https://github.com/aistra0528/Hail)
+with additional backup/restore and UI improvements. Download fork builds only from
+[GitYue1001/Hail Releases](https://github.com/GitYue1001/Hail/releases). Upstream releases and
+F-Droid builds do not contain these changes.
+
+### Differences from upstream
+
+- **Backup and restore**: local and WebDAV backup/restore, a persistent local backup folder,
+  separate WebDAV directory and file name, Zotero 8 User-Agent option, encrypted WebDAV
+  credentials and HTTPS-only requests.
+- **Home and apps**: pinned selected apps, swipe selection, batch whitelist action, and sorting
+  by whitelist and frozen state.
+- **Auto freeze**: skip apps that are playing media.
+- **Compatibility**: quick settings tile fixes and resilient app icon loading.
+- **Versioning**: distinct fork version names and a dedicated release signing key.
+
+Full changes and downloads are listed in [Releases](https://github.com/GitYue1001/Hail/releases).
+
+### Installation and signing
+
+- This fork uses the same package name (`com.aistra.hail`) as upstream but a dedicated signing
+  key. It cannot coexist with or update over an upstream build; uninstall upstream first, which
+  clears app data.
+- Earlier fork snapshots signed with a debug key cannot be updated in place. Uninstall once
+  before installing a dedicated-key build.
+- Later fork builds signed with the same dedicated key can be installed over earlier fork builds.
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="32%" /> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="32%" />
 
