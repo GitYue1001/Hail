@@ -169,9 +169,17 @@
     <string name="action_webdav_backup">Back up to WebDAV</string>
     <string name="action_webdav_restore">Restore from WebDAV</string>
     <string name="webdav_url">File URL (HTTPS only)</string>
+    <string name="webdav_server">Server URL (HTTPS only)</string>
+    <string name="webdav_directory">Directory (optional)</string>
+    <string name="webdav_file_name">Backup file name</string>
+    <string name="webdav_final_url">Final backup file URL</string>
+    <string name="webdav_user_agent">User-Agent</string>
+    <string name="webdav_ua_default">Default</string>
+    <string name="webdav_ua_zotero8">Zotero 8</string>
     <string name="webdav_user">Username</string>
     <string name="webdav_password">Password</string>
     <string name="msg_webdav_invalid_url">Enter a valid HTTPS URL</string>
+    <string name="msg_webdav_invalid_file">Enter a valid backup file name</string>
     <string name="msg_webdav_credentials_unavailable">Stored WebDAV credentials could not be read. Enter them again.</string>
     <string name="msg_webdav_save_failed">Could not protect WebDAV credentials</string>
     <string name="title_restore_apps">Restore apps from backup</string>

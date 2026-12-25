@@ -3,6 +3,7 @@ package com.aistra.hail.utils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator
@@ -12,6 +13,49 @@ class WebDavSecurityTest {
     fun acceptsAbsoluteHttpsUrl() {
         val url = "https://dav.example.com/backup/hail.json?token=abc"
         assertEquals(url, WebDavUrl.requireHttps("  $url  "))
+    }
+
+    @Test
+    fun buildsFileUrlFromServerDirectoryAndFileName() {
+        assertEquals(
+            "https://dav.example.com/%E5%AE%89%E5%8D%93APP/hail-backup.json",
+            WebDavUrl.buildFileUrl("https://dav.example.com/", "安卓APP", "hail-backup.json")
+        )
+        assertEquals(
+            "https://dav.example.com/hail-backup.json",
+            WebDavUrl.buildFileUrl("https://dav.example.com", "", "hail-backup.json")
+        )
+        assertEquals(
+            "https://dav.example.com/remote.php/dav/files/user/backup/hail-backup.json",
+            WebDavUrl.buildFileUrl("https://dav.example.com/remote.php/dav/files/user", "/backup/", "hail-backup.json")
+        )
+        assertEquals(
+            "https://dav.example.com/安卓APP/hail-backup.json",
+            WebDavUrl.readable(WebDavUrl.buildFileUrl("https://dav.example.com", "安卓APP", "hail-backup.json"))
+        )
+    }
+
+    @Test
+    fun splitsLegacyUrlIntoDirectoryAndFileName() {
+        assertEquals(
+            Triple("https://dav.example.com", "安卓APP", "hail-backup.json"),
+            WebDavUrl.splitLegacyUrl("https://dav.example.com/安卓APP/hail-backup.json")
+        )
+        assertEquals(
+            Triple("https://dav.example.com", "安卓APP", WebDavUrl.DEFAULT_FILE_NAME),
+            WebDavUrl.splitLegacyUrl("https://dav.example.com/安卓APP")
+        )
+    }
+
+    @Test
+    fun rejectsInvalidWebDavFileNames() {
+        listOf("", ".", "..", "a/b", "a\\b", "a?b", "a#b", "a%b").forEach {
+            assertFalse(it, WebDavUrl.isValidFileName(it))
+        }
+        assertTrue(WebDavUrl.isValidFileName("hail-backup.json"))
+        assertThrows(IllegalArgumentException::class.java) {
+            WebDavUrl.buildFileUrl("https://dav.example.com", "安卓APP", "../secret.json")
+        }
     }
 
     @Test

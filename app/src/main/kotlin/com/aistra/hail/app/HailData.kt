@@ -127,6 +127,11 @@ object HailData {
     const val SKIP_NOTIFYING_APP = "skip_notifying_app"
     const val DYNAMIC_SHORTCUT_ACTION = "dynamic_shortcut_action"
     const val WEBDAV_URL = "webdav_url"
+    const val WEBDAV_DIRECTORY = "webdav_directory"
+    const val WEBDAV_FILE_NAME = "webdav_file_name"
+    const val WEBDAV_USER_AGENT = "webdav_user_agent"
+    const val WEBDAV_UA_DEFAULT = "default"
+    const val WEBDAV_UA_ZOTERO8 = "zotero8"
     const val APPS_CHECKED_COLLAPSED = "apps_checked_collapsed"
     val DYNAMIC_SHORTCUT_ACTIONS = listOf(
         ACTION_NONE,
@@ -166,6 +171,17 @@ object HailData {
     var webdavUrl
         get() = sp.getString(WEBDAV_URL, "")!!
         set(value) = sp.edit { putString(WEBDAV_URL, value) }
+    var webdavDirectory
+        get() = sp.getString(WEBDAV_DIRECTORY, "")!!
+        set(value) = sp.edit { putString(WEBDAV_DIRECTORY, value) }
+    var webdavFileName
+        get() = sp.getString(WEBDAV_FILE_NAME, com.aistra.hail.utils.WebDavUrl.DEFAULT_FILE_NAME)!!
+        set(value) = sp.edit { putString(WEBDAV_FILE_NAME, value) }
+    var webdavUserAgent
+        get() = sp.getString(WEBDAV_USER_AGENT, WEBDAV_UA_DEFAULT)!!
+        set(value) = sp.edit { putString(WEBDAV_USER_AGENT, value) }
+    val hasWebDavLocation: Boolean
+        get() = sp.contains(WEBDAV_DIRECTORY) || sp.contains(WEBDAV_FILE_NAME)
     var appsCheckedCollapsed
         get() = sp.getBoolean(APPS_CHECKED_COLLAPSED, false)
         set(value) = sp.edit { putBoolean(APPS_CHECKED_COLLAPSED, value) }

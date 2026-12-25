@@ -6,8 +6,10 @@ import java.nio.charset.StandardCharsets
 import javax.net.ssl.HttpsURLConnection
 
 object HWebDav {
-    fun upload(url: String, username: String, password: String, text: String) {
-        val connection = open(url, "PUT", username, password)
+    const val ZOTERO8_USER_AGENT = "Zotero/8.0"
+
+    fun upload(url: String, username: String, password: String, text: String, userAgent: String = "") {
+        val connection = open(url, "PUT", username, password, userAgent)
         try {
             val bytes = text.toByteArray(StandardCharsets.UTF_8)
             connection.doOutput = true
@@ -21,8 +23,8 @@ object HWebDav {
         }
     }
 
-    fun download(url: String, username: String, password: String): String {
-        val connection = open(url, "GET", username, password)
+    fun download(url: String, username: String, password: String, userAgent: String = ""): String {
+        val connection = open(url, "GET", username, password, userAgent)
         try {
             val code = connection.responseCode
             checkSuccess(code)
@@ -33,7 +35,7 @@ object HWebDav {
     }
 
     private fun open(
-        url: String, method: String, username: String, password: String
+        url: String, method: String, username: String, password: String, userAgent: String
     ): HttpsURLConnection {
         val target = WebDavUrl.requireHttps(url)
         return (URL(target).openConnection() as HttpsURLConnection).apply {
@@ -43,6 +45,7 @@ object HWebDav {
             instanceFollowRedirects = false
             useCaches = false
             setRequestProperty("Connection", "close")
+            if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
             if (username.isNotEmpty()) {
                 val token = Base64.encodeToString(
                     "$username:$password".toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP

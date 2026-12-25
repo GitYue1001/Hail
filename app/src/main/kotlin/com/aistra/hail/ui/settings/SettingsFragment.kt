@@ -81,7 +81,10 @@ private data class RestoreUiState(
 )
 
 private data class WebDavDialogState(
-    val url: String,
+    val server: String,
+    val directory: String,
+    val fileName: String,
+    val userAgent: String,
     val user: String,
     val password: String,
     val credentialUnavailable: Boolean
@@ -142,19 +145,25 @@ class SettingsFragment : MainFragment(), MenuProvider {
                         }
                         webdavDialog?.let { state ->
                             WebDavSettingsDialog(
-                                initialUrl = state.url,
+                                initialServer = state.server,
+                                initialDirectory = state.directory,
+                                initialFileName = state.fileName,
+                                initialUserAgent = state.userAgent,
                                 initialUser = state.user,
                                 initialPassword = state.password,
                                 credentialUnavailable = state.credentialUnavailable,
                                 saving = webdavSaving,
-                                onSave = { url, user, password ->
+                                onSave = { server, directory, fileName, userAgent, user, password ->
                                     webdavSaving = true
                                     lifecycleScope.launch {
                                         val result = withContext(Dispatchers.IO) {
                                             HWebDavCredentials.save(WebDavCredentials(user, password))
                                         }
                                         if (result.isSuccess) {
-                                            HailData.webdavUrl = url
+                                            HailData.webdavUrl = server
+                                            HailData.webdavDirectory = directory
+                                            HailData.webdavFileName = fileName
+                                            HailData.webdavUserAgent = userAgent
                                             webdavDialog = null
                                         } else {
                                             result.exceptionOrNull()?.let(HLog::e)
@@ -753,8 +762,8 @@ class SettingsFragment : MainFragment(), MenuProvider {
     )
 
     private fun onWebDavBackup() {
-        val url = HailData.webdavUrl
-        if (!WebDavUrl.isValid(url)) {
+        val url = currentWebDavFileUrl()
+        if (url == null) {
             HUI.showToast(R.string.msg_webdav_invalid_url, true)
             return
         }
@@ -772,7 +781,8 @@ class SettingsFragment : MainFragment(), MenuProvider {
                         url,
                         credentials?.username.orEmpty(),
                         credentials?.password.orEmpty(),
-                        buildBackupJson()
+                        buildBackupJson(),
+                        currentWebDavUserAgent()
                     )
                 }
             }
@@ -785,8 +795,8 @@ class SettingsFragment : MainFragment(), MenuProvider {
     }
 
     private fun onWebDavRestore() {
-        val url = HailData.webdavUrl
-        if (!WebDavUrl.isValid(url)) {
+        val url = currentWebDavFileUrl()
+        if (url == null) {
             HUI.showToast(R.string.msg_webdav_invalid_url, true)
             return
         }
@@ -803,7 +813,8 @@ class SettingsFragment : MainFragment(), MenuProvider {
                     HWebDav.download(
                         url,
                         credentials?.username.orEmpty(),
-                        credentials?.password.orEmpty()
+                        credentials?.password.orEmpty(),
+                        currentWebDavUserAgent()
                     )
                 }
             }
@@ -820,14 +831,38 @@ class SettingsFragment : MainFragment(), MenuProvider {
             val result = withContext(Dispatchers.IO) { HWebDavCredentials.load() }
             result.exceptionOrNull()?.let(HLog::e)
             val credentials = result.getOrNull()
+            val legacyUrl = HailData.webdavUrl
+            val (server, directory, fileName) = if (!HailData.hasWebDavLocation && legacyUrl.isNotBlank()) {
+                runCatching { WebDavUrl.splitLegacyUrl(legacyUrl) }.getOrNull()
+                    ?: Triple(legacyUrl, "", WebDavUrl.DEFAULT_FILE_NAME)
+            } else {
+                Triple(legacyUrl, HailData.webdavDirectory, HailData.webdavFileName)
+            }
             webdavDialog = WebDavDialogState(
-                url = HailData.webdavUrl,
+                server = server,
+                directory = directory,
+                fileName = fileName,
+                userAgent = HailData.webdavUserAgent,
                 user = credentials?.username.orEmpty(),
                 password = credentials?.password.orEmpty(),
                 credentialUnavailable = result.isFailure
             )
         }
     }
+
+    private fun currentWebDavUserAgent(): String = if (
+        HailData.webdavUserAgent == HailData.WEBDAV_UA_ZOTERO8
+    ) HWebDav.ZOTERO8_USER_AGENT else ""
+
+    private fun currentWebDavFileUrl(): String? = runCatching {
+        val raw = HailData.webdavUrl
+        if (!HailData.hasWebDavLocation) {
+            val split = WebDavUrl.splitLegacyUrl(raw)
+            WebDavUrl.buildFileUrl(split.first, split.second, split.third)
+        } else {
+            WebDavUrl.buildFileUrl(raw, HailData.webdavDirectory, HailData.webdavFileName)
+        }
+    }.getOrNull()
 
     private fun prepareRestore(text: String) {
         val backup = runCatching { BackupData.Codec.decode(text) }.getOrNull()

@@ -215,18 +215,31 @@ private fun modeLabel(mode: String): String = when (mode) {
 
 @Composable
 fun WebDavSettingsDialog(
-    initialUrl: String,
+    initialServer: String,
+    initialDirectory: String,
+    initialFileName: String,
+    initialUserAgent: String,
     initialUser: String,
     initialPassword: String,
     credentialUnavailable: Boolean,
     saving: Boolean,
-    onSave: (String, String, String) -> Unit,
+    onSave: (String, String, String, String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var url by remember { mutableStateOf(initialUrl) }
+    var server by remember { mutableStateOf(initialServer) }
+    var directory by remember { mutableStateOf(initialDirectory) }
+    var fileName by remember { mutableStateOf(initialFileName) }
+    var userAgent by remember { mutableStateOf(initialUserAgent) }
     var user by remember { mutableStateOf(initialUser) }
     var password by remember { mutableStateOf(initialPassword) }
-    var invalidUrl by remember { mutableStateOf(false) }
+    var invalidServer by remember { mutableStateOf(false) }
+    var invalidFileName by remember { mutableStateOf(false) }
+    val previewUrl = remember(server, directory, fileName) {
+        runCatching {
+            if (!WebDavUrl.isValid(server) || !WebDavUrl.isValidFileName(fileName)) return@runCatching null
+            WebDavUrl.readable(WebDavUrl.buildFileUrl(server, directory, fileName))
+        }.getOrNull()
+    }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.action_webdav_settings)) },
@@ -241,17 +254,76 @@ fun WebDavSettingsDialog(
                     Spacer(Modifier.height(8.dp))
                 }
                 OutlinedTextField(
-                    value = url, onValueChange = {
-                        url = it
-                        invalidUrl = false
+                    value = server, onValueChange = {
+                        server = it
+                        invalidServer = false
                     },
-                    label = { Text(stringResource(R.string.webdav_url)) },
+                    label = { Text(stringResource(R.string.webdav_server)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    isError = invalidUrl,
-                    supportingText = if (invalidUrl) {
+                    isError = invalidServer,
+                    supportingText = if (invalidServer) {
                         { Text(stringResource(R.string.msg_webdav_invalid_url)) }
                     } else null
                 )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = directory, onValueChange = { directory = it },
+                    label = { Text(stringResource(R.string.webdav_directory)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = fileName, onValueChange = {
+                        fileName = it
+                        invalidFileName = false
+                    },
+                    label = { Text(stringResource(R.string.webdav_file_name)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    isError = invalidFileName,
+                    supportingText = if (invalidFileName) {
+                        { Text(stringResource(R.string.msg_webdav_invalid_file)) }
+                    } else null
+                )
+                Spacer(Modifier.height(8.dp))
+                if (previewUrl != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(
+                                text = stringResource(R.string.webdav_final_url),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = previewUrl,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.webdav_user_agent),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = userAgent == com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8,
+                        onClick = {
+                            userAgent = if (userAgent == com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8)
+                                com.aistra.hail.app.HailData.WEBDAV_UA_DEFAULT
+                            else com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8
+                        },
+                        label = { Text(stringResource(R.string.webdav_ua_zotero8)) }
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = user, onValueChange = { user = it },
@@ -271,12 +343,19 @@ fun WebDavSettingsDialog(
             TextButton(
                 enabled = !saving,
                 onClick = {
-                    val trimmedUrl = url.trim()
-                    if (WebDavUrl.isValid(trimmedUrl)) {
-                        invalidUrl = false
-                        onSave(trimmedUrl, user.trim(), password)
-                    } else {
-                        invalidUrl = true
+                    val trimmedServer = server.trim()
+                    val trimmedFileName = fileName.trim()
+                    invalidServer = !WebDavUrl.isValid(trimmedServer)
+                    invalidFileName = !WebDavUrl.isValidFileName(trimmedFileName)
+                    if (!invalidServer && !invalidFileName) {
+                        onSave(
+                            trimmedServer,
+                            directory.trim(),
+                            trimmedFileName,
+                            userAgent,
+                            user.trim(),
+                            password
+                        )
                     }
                 }
             ) {
