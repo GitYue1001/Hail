@@ -160,6 +160,7 @@
         <item quantity="other">另有 %1$s 个应用属于其他工作模式</item>
     </plurals>
     <string name="title_backup">备份与恢复</string>
+    <string name="action_backup_folder">备份文件夹</string>
     <string name="action_local_backup">本地备份</string>
     <string name="action_local_restore">本地恢复</string>
     <string name="action_webdav_settings">WebDAV 设置</string>
@@ -187,6 +188,9 @@
     <string name="msg_no_missing_apps">当前所选应用均已安装</string>
     <string name="label_not_installed">未安装</string>
     <string name="msg_backup_success">备份成功</string>
+    <string name="msg_backup_folder_none">未选择</string>
+    <string name="msg_backup_folder_selected">已选择的文件夹</string>
+    <string name="msg_backup_folder_permission_failed">无法获得该文件夹的读写权限</string>
     <string name="msg_restore_success">已恢复 %1$s 个应用</string>
     <string name="action_restore">确认恢复 (%1$s)</string>
     <string name="label_checked_apps">已勾选 (%1$d)</string>

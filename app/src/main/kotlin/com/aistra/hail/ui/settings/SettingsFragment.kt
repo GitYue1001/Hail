@@ -1,17 +1,20 @@
 package com.aistra.hail.ui.settings
 
 import android.Manifest.permission.CHANGE_COMPONENT_ENABLED_STATE
+import android.app.Activity
 import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.provider.DocumentsContract
 import android.view.*
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
@@ -29,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -90,8 +94,38 @@ private data class WebDavDialogState(
     val credentialUnavailable: Boolean
 )
 
+private class OpenBackupDocument : ActivityResultContract<Uri?, Uri?>() {
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+            .apply {
+                if (input != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    putExtra(DocumentsContract.EXTRA_INITIAL_URI, input)
+                }
+            }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        if (resultCode == Activity.RESULT_OK) intent?.data else null
+}
+
 class SettingsFragment : MainFragment(), MenuProvider {
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var backupFolderRevision by mutableStateOf(0)
+    private val chooseBackupFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val result = runCatching { LocalBackupStore.takeAccess(uri) }
+        if (result.isFailure) {
+            result.exceptionOrNull()?.let(HLog::e)
+            HUI.showToast(R.string.msg_backup_folder_permission_failed, true)
+            return@registerForActivityResult
+        }
+        HailData.localBackupFolder = uri.toString()
+        HailData.localBackupFolderName = runCatching { LocalBackupStore.displayName(uri) }
+            .getOrNull().orEmpty()
+        backupFolderRevision++
+    }
     private val createBackup = registerForActivityResult(CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
@@ -106,7 +140,7 @@ class SettingsFragment : MainFragment(), MenuProvider {
             HUI.showToast(if (ok) R.string.msg_backup_success else R.string.operation_failed, "Backup", true)
         }
     }
-    private val openBackup = registerForActivityResult(OpenDocument()) { uri ->
+    private val openBackup = registerForActivityResult(OpenBackupDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
             val text = withContext(Dispatchers.IO) {
@@ -184,6 +218,7 @@ class SettingsFragment : MainFragment(), MenuProvider {
     @Composable
     private fun SettingsScreen() {
         val autoFreezeAfterLock = rememberPreferenceState(HailData.AUTO_FREEZE_AFTER_LOCK, false)
+        val backupFolderLabel = remember(backupFolderRevision) { currentBackupFolderLabel() }
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             listPreference(
                 key = HailData.WORKING_MODE,
@@ -383,28 +418,40 @@ class SettingsFragment : MainFragment(), MenuProvider {
             horizontalDivider()
             preferenceCategory(key = "backup", title = { Text(text = stringResource(R.string.title_backup)) })
             preference(
+                key = "backup_folder",
+                title = { Text(text = stringResource(R.string.action_backup_folder)) },
+                icon = { Icon(imageVector = Icons.Outlined.Folder, contentDescription = null) },
+                summary = { Text(text = backupFolderLabel) },
+                onClick = { chooseBackupFolder.launch(null) }
+            )
+            preference(
                 key = "local_backup",
                 title = { Text(text = stringResource(R.string.action_local_backup)) },
-                onClick = { createBackup.launch("hail-backup.json") }
+                icon = { Icon(imageVector = Icons.Outlined.FileDownload, contentDescription = null) },
+                onClick = ::onLocalBackup
             )
             preference(
                 key = "local_restore",
                 title = { Text(text = stringResource(R.string.action_local_restore)) },
-                onClick = { openBackup.launch(arrayOf("application/json", "text/plain")) }
+                icon = { Icon(imageVector = Icons.Outlined.FileUpload, contentDescription = null) },
+                onClick = ::onLocalRestore
             )
             preference(
                 key = "webdav_settings",
                 title = { Text(text = stringResource(R.string.action_webdav_settings)) },
+                icon = { Icon(imageVector = Icons.Outlined.Cloud, contentDescription = null) },
                 onClick = ::openWebDavSettings
             )
             preference(
                 key = "webdav_backup",
                 title = { Text(text = stringResource(R.string.action_webdav_backup)) },
+                icon = { Icon(imageVector = Icons.Outlined.CloudUpload, contentDescription = null) },
                 onClick = ::onWebDavBackup
             )
             preference(
                 key = "webdav_restore",
                 title = { Text(text = stringResource(R.string.action_webdav_restore)) },
+                icon = { Icon(imageVector = Icons.Outlined.CloudDownload, contentDescription = null) },
                 onClick = ::onWebDavRestore
             )
         }
@@ -760,6 +807,39 @@ class SettingsFragment : MainFragment(), MenuProvider {
             }
         )
     )
+
+    private fun onLocalBackup() {
+        val folder = currentBackupFolderUri()
+        if (folder == null) {
+            createBackup.launch(LocalBackupStore.FILE_NAME)
+            return
+        }
+        lifecycleScope.launch {
+            val json = buildBackupJson()
+            val result = withContext(Dispatchers.IO) {
+                runCatching { LocalBackupStore.writeBackup(folder, json) }
+            }
+            result.exceptionOrNull()?.let(HLog::e)
+            HUI.showToast(if (result.isSuccess) R.string.msg_backup_success else R.string.operation_failed, "Backup", true)
+        }
+    }
+
+    private fun onLocalRestore() {
+        openBackup.launch(currentBackupFolderUri())
+    }
+
+    private fun currentBackupFolderUri(): Uri? {
+        val raw = HailData.localBackupFolder
+        if (raw.isBlank()) return null
+        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
+        return uri.takeIf { runCatching { LocalBackupStore.hasAccess(it) }.getOrDefault(false) }
+    }
+
+    private fun currentBackupFolderLabel(): String = if (currentBackupFolderUri() != null) {
+        HailData.localBackupFolderName.ifBlank { getString(R.string.msg_backup_folder_selected) }
+    } else {
+        getString(R.string.msg_backup_folder_none)
+    }
 
     private fun onWebDavBackup() {
         val url = currentWebDavFileUrl()

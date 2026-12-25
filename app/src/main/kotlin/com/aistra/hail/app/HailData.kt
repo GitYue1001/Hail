@@ -132,6 +132,8 @@ object HailData {
     const val WEBDAV_USER_AGENT = "webdav_user_agent"
     const val WEBDAV_UA_DEFAULT = "default"
     const val WEBDAV_UA_ZOTERO8 = "zotero8"
+    const val LOCAL_BACKUP_FOLDER = "local_backup_folder"
+    const val LOCAL_BACKUP_FOLDER_NAME = "local_backup_folder_name"
     const val APPS_CHECKED_COLLAPSED = "apps_checked_collapsed"
     val DYNAMIC_SHORTCUT_ACTIONS = listOf(
         ACTION_NONE,
@@ -182,6 +184,12 @@ object HailData {
         set(value) = sp.edit { putString(WEBDAV_USER_AGENT, value) }
     val hasWebDavLocation: Boolean
         get() = sp.contains(WEBDAV_DIRECTORY) || sp.contains(WEBDAV_FILE_NAME)
+    var localBackupFolder
+        get() = sp.getString(LOCAL_BACKUP_FOLDER, "")!!
+        set(value) = sp.edit { putString(LOCAL_BACKUP_FOLDER, value) }
+    var localBackupFolderName
+        get() = sp.getString(LOCAL_BACKUP_FOLDER_NAME, "")!!
+        set(value) = sp.edit { putString(LOCAL_BACKUP_FOLDER_NAME, value) }
     var appsCheckedCollapsed
         get() = sp.getBoolean(APPS_CHECKED_COLLAPSED, false)
         set(value) = sp.edit { putBoolean(APPS_CHECKED_COLLAPSED, value) }

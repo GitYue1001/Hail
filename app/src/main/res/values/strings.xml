@@ -163,6 +163,7 @@
         <item quantity="other">%1$s apps belong to other working modes</item>
     </plurals>
     <string name="title_backup">Backup &amp; restore</string>
+    <string name="action_backup_folder">Backup folder</string>
     <string name="action_local_backup">Back up to file</string>
     <string name="action_local_restore">Restore from file</string>
     <string name="action_webdav_settings">WebDAV settings</string>
@@ -191,6 +192,9 @@
     <string name="msg_no_missing_apps">All selected apps are installed</string>
     <string name="label_not_installed">Not installed</string>
     <string name="msg_backup_success">Backed up successfully</string>
+    <string name="msg_backup_folder_none">Not selected</string>
+    <string name="msg_backup_folder_selected">Selected folder</string>
+    <string name="msg_backup_folder_permission_failed">Unable to get read/write access to this folder</string>
     <string name="msg_restore_success">Restored %1$s apps</string>
     <string name="action_restore">Restore (%1$s)</string>
     <string name="label_checked_apps">Checked apps (%1$d)</string>
