@@ -18,8 +18,9 @@ F-Droid builds do not contain these changes.
 ### Differences from upstream
 
 - **Backup and restore**: local and WebDAV backup/restore, a persistent local backup folder,
-  separate WebDAV directory and file name, Zotero 8 User-Agent option, encrypted WebDAV
-  credentials and HTTPS-only requests.
+  separate WebDAV directory and file name, a custom User-Agent field with a Zotero 8 preset,
+  save-and-test, HTTP/HTTPS support with automatic directory creation, and encrypted WebDAV
+  credentials.
 - **Home and apps**: pinned selected apps, swipe selection, batch whitelist action, and sorting
   by whitelist and frozen state.
 - **Auto freeze**: skip apps that are playing media.

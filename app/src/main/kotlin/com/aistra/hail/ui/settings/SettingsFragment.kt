@@ -190,18 +190,38 @@ class SettingsFragment : MainFragment(), MenuProvider {
                                 onSave = { server, directory, fileName, userAgent, user, password ->
                                     webdavSaving = true
                                     lifecycleScope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            HWebDavCredentials.save(WebDavCredentials(user, password))
+                                        val saved = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                HWebDavCredentials.save(WebDavCredentials(user, password))
+                                            }
                                         }
-                                        if (result.isSuccess) {
+                                        if (saved.isFailure) {
+                                            saved.exceptionOrNull()?.let(HLog::e)
+                                            HUI.showToast(R.string.msg_webdav_save_failed, true)
+                                        } else {
                                             HailData.webdavUrl = server
                                             HailData.webdavDirectory = directory
                                             HailData.webdavFileName = fileName
                                             HailData.webdavUserAgent = userAgent
-                                            webdavDialog = null
-                                        } else {
-                                            result.exceptionOrNull()?.let(HLog::e)
-                                            HUI.showToast(R.string.msg_webdav_save_failed, true)
+                                            val tested = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    HWebDav.ensureDirectory(
+                                                        server, directory, user, password, userAgent
+                                                    )
+                                                    val probeUrl = WebDavUrl.buildDirectoryUrl(server, directory)
+                                                    HWebDav.check(probeUrl, user, password, userAgent)
+                                                }
+                                            }
+                                            if (tested.isSuccess) {
+                                                webdavDialog = null
+                                            } else {
+                                                tested.exceptionOrNull()?.let(HLog::e)
+                                                HUI.showToast(
+                                                    R.string.operation_failed,
+                                                    webDavErrorMessage(tested.exceptionOrNull()),
+                                                    true
+                                                )
+                                            }
                                         }
                                         webdavSaving = false
                                     }
@@ -842,8 +862,11 @@ class SettingsFragment : MainFragment(), MenuProvider {
     }
 
     private fun onWebDavBackup() {
-        val url = currentWebDavFileUrl()
-        if (url == null) {
+        val location = currentWebDavLocation()
+        val url = location?.let { (server, directory, fileName) ->
+            runCatching { WebDavUrl.buildFileUrl(server, directory, fileName) }.getOrNull()
+        }
+        if (location == null || url == null) {
             HUI.showToast(R.string.msg_webdav_invalid_url, true)
             return
         }
@@ -857,10 +880,15 @@ class SettingsFragment : MainFragment(), MenuProvider {
             }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    val username = credentials?.username.orEmpty()
+                    val password = credentials?.password.orEmpty()
+                    HWebDav.ensureDirectory(
+                        location.first, location.second, username, password, currentWebDavUserAgent()
+                    )
                     HWebDav.upload(
                         url,
-                        credentials?.username.orEmpty(),
-                        credentials?.password.orEmpty(),
+                        username,
+                        password,
                         buildBackupJson(),
                         currentWebDavUserAgent()
                     )
@@ -869,7 +897,7 @@ class SettingsFragment : MainFragment(), MenuProvider {
             result.onSuccess { HUI.showToast(R.string.msg_backup_success) }
                 .onFailure {
                     HLog.e(it)
-                    HUI.showToast(R.string.operation_failed, "WebDAV: ${it.message}", true)
+                    HUI.showToast(R.string.operation_failed, webDavErrorMessage(it), true)
                 }
         }
     }
@@ -930,19 +958,25 @@ class SettingsFragment : MainFragment(), MenuProvider {
         }
     }
 
-    private fun currentWebDavUserAgent(): String = if (
-        HailData.webdavUserAgent == HailData.WEBDAV_UA_ZOTERO8
-    ) HWebDav.ZOTERO8_USER_AGENT else ""
+    private fun currentWebDavUserAgent(): String = HailData.webdavUserAgent
 
-    private fun currentWebDavFileUrl(): String? = runCatching {
+    private fun webDavErrorMessage(error: Throwable?): String = when (error) {
+        is HWebDav.DirectoryException -> getString(R.string.msg_webdav_directory_failed, error.statusCode)
+        else -> "WebDAV: ${error?.message}"
+    }
+
+    private fun currentWebDavLocation(): Triple<String, String, String>? = runCatching {
         val raw = HailData.webdavUrl
         if (!HailData.hasWebDavLocation) {
-            val split = WebDavUrl.splitLegacyUrl(raw)
-            WebDavUrl.buildFileUrl(split.first, split.second, split.third)
+            WebDavUrl.splitLegacyUrl(raw)
         } else {
-            WebDavUrl.buildFileUrl(raw, HailData.webdavDirectory, HailData.webdavFileName)
+            Triple(raw, HailData.webdavDirectory, HailData.webdavFileName)
         }
     }.getOrNull()
+
+    private fun currentWebDavFileUrl(): String? = currentWebDavLocation()?.let { (server, directory, fileName) ->
+        runCatching { WebDavUrl.buildFileUrl(server, directory, fileName) }.getOrNull()
+    }
 
     private fun prepareRestore(text: String) {
         val backup = runCatching { BackupData.Codec.decode(text) }.getOrNull()

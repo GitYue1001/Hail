@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.aistra.hail.R
 import com.aistra.hail.app.BackupApp
 import com.aistra.hail.app.BackupData
+import com.aistra.hail.utils.HWebDav
 import com.aistra.hail.utils.WebDavUrl
 
 @Composable
@@ -305,22 +306,19 @@ fun WebDavSettingsDialog(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                OutlinedTextField(
+                    value = userAgent, onValueChange = { userAgent = it },
+                    label = { Text(stringResource(R.string.webdav_user_agent)) },
+                    supportingText = { Text(stringResource(R.string.msg_webdav_user_agent_hint)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.webdav_user_agent),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
                     FilterChip(
-                        selected = userAgent == com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8,
-                        onClick = {
-                            userAgent = if (userAgent == com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8)
-                                com.aistra.hail.app.HailData.WEBDAV_UA_DEFAULT
-                            else com.aistra.hail.app.HailData.WEBDAV_UA_ZOTERO8
-                        },
+                        selected = userAgent.trim() == HWebDav.ZOTERO8_USER_AGENT,
+                        onClick = { userAgent = HWebDav.ZOTERO8_USER_AGENT },
                         label = { Text(stringResource(R.string.webdav_ua_zotero8)) }
                     )
                 }
@@ -352,14 +350,14 @@ fun WebDavSettingsDialog(
                             trimmedServer,
                             directory.trim(),
                             trimmedFileName,
-                            userAgent,
+                            userAgent.trim(),
                             user.trim(),
                             password
                         )
                     }
                 }
             ) {
-                Text(stringResource(android.R.string.ok))
+                Text(stringResource(R.string.action_webdav_save_and_test))
             }
         },
         dismissButton = {

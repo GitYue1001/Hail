@@ -130,8 +130,6 @@ object HailData {
     const val WEBDAV_DIRECTORY = "webdav_directory"
     const val WEBDAV_FILE_NAME = "webdav_file_name"
     const val WEBDAV_USER_AGENT = "webdav_user_agent"
-    const val WEBDAV_UA_DEFAULT = "default"
-    const val WEBDAV_UA_ZOTERO8 = "zotero8"
     const val LOCAL_BACKUP_FOLDER = "local_backup_folder"
     const val LOCAL_BACKUP_FOLDER_NAME = "local_backup_folder_name"
     const val APPS_CHECKED_COLLAPSED = "apps_checked_collapsed"
@@ -180,7 +178,13 @@ object HailData {
         get() = sp.getString(WEBDAV_FILE_NAME, com.aistra.hail.utils.WebDavUrl.DEFAULT_FILE_NAME)!!
         set(value) = sp.edit { putString(WEBDAV_FILE_NAME, value) }
     var webdavUserAgent
-        get() = sp.getString(WEBDAV_USER_AGENT, WEBDAV_UA_DEFAULT)!!
+        get() = sp.getString(WEBDAV_USER_AGENT, "")!!.let {
+            when (it) {
+                "default" -> ""
+                "zotero8" -> com.aistra.hail.utils.HWebDav.ZOTERO8_USER_AGENT
+                else -> it
+            }
+        }
         set(value) = sp.edit { putString(WEBDAV_USER_AGENT, value) }
     val hasWebDavLocation: Boolean
         get() = sp.contains(WEBDAV_DIRECTORY) || sp.contains(WEBDAV_FILE_NAME)

@@ -5,10 +5,10 @@ import java.net.URI
 object WebDavUrl {
     const val DEFAULT_FILE_NAME = "hail-backup.json"
 
-    fun isValid(value: String): Boolean = runCatching { requireHttps(value) }.isSuccess
+    fun isValid(value: String): Boolean = runCatching { requireHttpUrl(value) }.isSuccess
 
     fun readable(value: String): String = runCatching {
-        val uri = URI(requireHttps(value))
+        val uri = URI(requireHttpUrl(value))
         buildString {
             append(URI(uri.scheme, uri.authority, null, null, null))
             append(uri.path.orEmpty())
@@ -16,7 +16,7 @@ object WebDavUrl {
         }
     }.getOrDefault(value)
 
-    fun requireHttps(value: String): String {
+    fun requireHttpUrl(value: String): String {
         val raw = value.trim()
         require(raw.isNotEmpty())
         require(raw.none(Char::isISOControl))
@@ -24,7 +24,10 @@ object WebDavUrl {
         val uri = runCatching { URI(url) }.getOrElse {
             throw IllegalArgumentException("Invalid WebDAV URL", it)
         }
-        require(uri.scheme.equals("https", ignoreCase = true)) { "WebDAV requires HTTPS" }
+        val scheme = uri.scheme
+        require(
+            "http".equals(scheme, ignoreCase = true) || "https".equals(scheme, ignoreCase = true)
+        ) { "WebDAV requires HTTP or HTTPS" }
         require(!uri.host.isNullOrBlank()) { "WebDAV URL has no host" }
         require(uri.rawUserInfo == null) { "WebDAV URL must not contain credentials" }
         require(uri.fragment == null) { "WebDAV URL must not contain a fragment" }
@@ -39,7 +42,7 @@ object WebDavUrl {
     }
 
     fun splitLegacyUrl(value: String): Triple<String, String, String> {
-        val url = requireHttps(value)
+        val url = requireHttpUrl(value)
         val uri = URI(url)
         val path = uri.path.orEmpty().trimEnd('/')
         val base = URI(uri.scheme, uri.authority, null, null, null).toString() +
@@ -58,16 +61,36 @@ object WebDavUrl {
 
     fun buildFileUrl(server: String, directory: String, fileName: String): String {
         require(isValidFileName(fileName)) { "Invalid WebDAV file name" }
-        val normalized = requireHttps(server)
+        val normalized = requireHttpUrl(server)
         val queryIndex = normalized.indexOf('?')
         val query = if (queryIndex >= 0) normalized.substring(queryIndex) else ""
         val base = (if (queryIndex >= 0) normalized.substring(0, queryIndex) else normalized).trimEnd('/')
-        val dir = directory.trim().trim('/')
-        require(dir.none { it.isISOControl() || it == '?' || it == '#' }) { "Invalid WebDAV directory" }
-        val encodedDir = dir.split('/').filter { it.isNotEmpty() && it != "." && it != ".." }
-            .joinToString("/") { encodeUnsafe(it) }
+        val encodedDir = directorySegments(directory).joinToString("/") { encodeUnsafe(it) }
         val encodedFile = encodeUnsafe(fileName.trim())
         return listOf(base, encodedDir, encodedFile).filter { it.isNotEmpty() }.joinToString("/") + query
+    }
+
+    fun buildDirectoryUrl(server: String, directory: String): String {
+        val normalized = requireHttpUrl(server)
+        val queryIndex = normalized.indexOf('?')
+        val query = if (queryIndex >= 0) normalized.substring(queryIndex) else ""
+        val base = (if (queryIndex >= 0) normalized.substring(0, queryIndex) else normalized).trimEnd('/')
+        val encodedDirs = directorySegments(directory).map(::encodeUnsafe)
+        return (listOf(base) + encodedDirs).joinToString("/") + query
+    }
+
+    fun buildDirectorySteps(server: String, directory: String): List<String> {
+        requireHttpUrl(server)
+        val segments = directorySegments(directory)
+        return segments.indices.map { index ->
+            buildDirectoryUrl(server, segments.subList(0, index + 1).joinToString("/"))
+        }
+    }
+
+    private fun directorySegments(directory: String): List<String> {
+        val dir = directory.trim().trim('/')
+        require(dir.none { it.isISOControl() || it == '?' || it == '#' }) { "Invalid WebDAV directory" }
+        return dir.split('/').filter { it.isNotEmpty() && it != "." && it != ".." }
     }
 
     private fun encodeUnsafe(value: String): String {
